@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { launchesPath } from "@/lib/master-pages/sections/launches";
 import { revalidateLocalised } from "@/lib/i18n/revalidate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -109,6 +110,8 @@ async function persist(
   });
 
   revalidateLocalised(def.path);
+  // The same document words Dubai's launches page.
+  if (key === "launches") revalidateLocalised(launchesPath("dubai"));
   revalidatePath(`/admin/pages/master/${key}`);
   revalidatePath("/admin/pages");
   return { status: "ok", message: "Saved." };
@@ -272,6 +275,8 @@ export async function saveMasterPageSeo(
   });
 
   revalidateLocalised(def.path);
+  // The same document words Dubai's launches page.
+  if (key === "launches") revalidateLocalised(launchesPath("dubai"));
   revalidatePath(`/admin/pages/master/${key}`);
   return { status: "ok", message: "Search appearance saved." };
 }

@@ -41,6 +41,14 @@ import { area, body, ctaPair, eyebrow, heading, text, toggle } from "../fields";
 /** The page's public path — the rail's "view all" link points here. */
 export const LAUNCHES_PATH = "/off-plan/launches";
 
+/**
+ * The page for one city's launches. Abu Dhabi is the page itself; every other
+ * city hangs under it, reached from the dropdown in the headline.
+ */
+export function launchesPath(emirate: string): string {
+  return emirate === "abu-dhabi" ? LAUNCHES_PATH : `${LAUNCHES_PATH}/${emirate}`;
+}
+
 export const LAUNCHES_PAGE: MasterPageDef = {
   key: "launches",
   label: "All launches",

@@ -27,7 +27,7 @@ describe("/off-plan/launches master page", () => {
     expect(LAUNCHES_PATH).toBe(def.path);
     // The rail's link and the route are the two ends of the same promise.
     expect(read("app/[locale]/(public)/off-plan/page.tsx")).toContain(
-      "allViewAllHref={LAUNCHES_PATH}",
+      "slug === \"abu-dhabi\" ? LAUNCHES_PATH : launchesPath(slug)",
     );
     expect(() =>
       read("app/[locale]/(public)/off-plan/launches/page.tsx"),

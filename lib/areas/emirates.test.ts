@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { EMIRATE_SLUGS, emirateMessageKey } from "./emirates";
+import {
+  EMIRATE_SLUGS,
+  emirateMessageKey,
+  splitOnCity,
+  swapCity,
+} from "./emirates";
 
 /**
  * Three components used to carry their own `[{slug, label}]` literal, and all
@@ -47,5 +52,23 @@ describe("emirateMessageKey", () => {
   it("gives the two emirates different Arabic", () => {
     const ar = common("ar");
     expect(at(ar, "emirates.abuDhabi")).not.toBe(at(ar, "emirates.dubai"));
+  });
+});
+
+describe("swapping the city into Abu Dhabi copy", () => {
+  it("splits the headline around the city, in either language", () => {
+    expect(splitOnCity("Every launch in Abu Dhabi.")).toEqual({
+      before: "Every launch in ",
+      after: ".",
+    });
+    expect(splitOnCity("جميع المشاريع المطروحة في أبوظبي.")?.after).toBe(".");
+    expect(splitOnCity("New launches")).toBeNull();
+  });
+
+  it("replaces every mention", () => {
+    expect(swapCity("Abu Dhabi homes in Abu Dhabi", "Dubai")).toBe(
+      "Dubai homes in Dubai",
+    );
+    expect(swapCity("في أبوظبي", "دبي")).toBe("في دبي");
   });
 });
