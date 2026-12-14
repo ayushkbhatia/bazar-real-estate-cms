@@ -154,6 +154,9 @@
     "/off-plan/launches": {
       "revalidate": 300
     },
+    "/off-plan/launches/dubai": {
+      "revalidate": 300
+    },
     "/opengraph-image": {
       "revalidate": false
     },

@@ -12,7 +12,16 @@ import {
   parseGroupLimit,
 } from "@/lib/queries/offplan-map";
 import { getDevelopmentCoordsBulk } from "@/lib/queries/development-extras";
-import { listAreaCentroids, listAreaHeroImages } from "@/lib/queries/area-map";
+import {
+  listAreaCentroids,
+  listAreaEmirates,
+  listAreaHeroImages,
+} from "@/lib/queries/area-map";
+import {
+  EMIRATE_SLUGS,
+  emirateMessageKey,
+  swapCity,
+} from "@/lib/areas/emirates";
 import { MHero } from "../_components/marketing/m-hero";
 import { SectionHead } from "../_components/marketing/section-head";
 import { PropTypeGrid } from "../_components/marketing/prop-type-grid";
@@ -31,7 +40,10 @@ import {
   statPairs,
   str,
 } from "@/lib/master-pages";
-import { LAUNCHES_PATH } from "@/lib/master-pages/sections/launches";
+import {
+  LAUNCHES_PATH,
+  launchesPath,
+} from "@/lib/master-pages/sections/launches";
 import { OffplanMapExplorer } from "../_components/off-plan/offplan-map-explorer";
 import { ProjectInterestForm } from "../_components/off-plan/project-interest-form";
 import { masterPageMetadata } from "@/lib/queries/search-appearance";
@@ -74,6 +86,7 @@ export default async function NewProjectsPage({
   // The map rail is a client component and `pages` a server-only catalogue,
   // so its words are translated here and handed down.
   const tp = await getTranslations({ locale, namespace: "pages" });
+  const tc = await getTranslations({ locale, namespace: "common" });
 
   const [content, developments, interestForm] = await Promise.all([
     getMasterPageContent("off-plan"),
@@ -100,16 +113,19 @@ export default async function NewProjectsPage({
   // what puts it in the right spot on the map; an unplaced project still falls
   // back to its area centroid. Fetched here rather than folded into
   // INDEX_FIELDS so the other consumers of that list don't carry `meta`.
-  const [projectCoords, areaCentroids, areaImages] = await Promise.all([
+  const [projectCoords, areaCentroids, areaImages, areaEmirates] =
+    await Promise.all([
     getDevelopmentCoordsBulk(developments.map((d) => d.id)),
     listAreaCentroids(),
     listAreaHeroImages(),
+    listAreaEmirates(),
   ]);
   const rawMap = buildOffplanMap(
     developments,
     projectCoords,
     areaCentroids,
     areaImages,
+    areaEmirates,
   );
   /*
    * The communities list, as edited in Pages & blocks → New Projects →
@@ -155,6 +171,35 @@ export default async function NewProjectsPage({
   const { pins, dots, groups, options } = applyOffplanAreaOrder(
     rawMap,
     list<Record<string, unknown>>(mapCopy, "areas"),
+  );
+  // What the map's Abu Dhabi / Dubai toggle switches between: the section's
+  // words with the city's name swapped in, and that city's totals.
+  const emirateViews = Object.fromEntries(
+    EMIRATE_SLUGS.map((slug) => {
+      const city = tc(emirateMessageKey(slug));
+      const count = groups
+        .filter((g) => g.emirate === slug)
+        .reduce((n, g) => n + g.count, 0);
+      const body = str(mapCopy, "body");
+      return [
+        slug,
+        {
+          heading: swapCity(
+            str(mapCopy, "heading") ?? "Explore new projects across Abu Dhabi.",
+            city,
+          ),
+          body: body ? swapCity(body, city) : null,
+          allLabel: swapCity(str(mapCopy, "all_label") ?? "", city),
+          allCount: count,
+          allCountLabel: tp("launches.projects", { count }),
+          // The rail holds projects, so its "view every launch" opens every
+          // project — not the property search, which lists units. An area's
+          // own link below still narrows that search to the area.
+          allViewAllHref:
+            slug === "abu-dhabi" ? LAUNCHES_PATH : launchesPath(slug),
+        },
+      ];
+    }),
   );
   // One flat list: an area is a filter over the rail, not a rail of its own,
   // so each project is server-rendered exactly once.
@@ -223,13 +268,7 @@ export default async function NewProjectsPage({
           areas={pins}
           dots={dots}
           eyebrow={str(mapCopy, "eyebrow") ?? undefined}
-          heading={str(mapCopy, "heading") ?? undefined}
-          body={str(mapCopy, "body")}
-          allLabel={str(mapCopy, "all_label") ?? ""}
-          allCount={groups.reduce((n, g) => n + g.count, 0)}
-          allCountLabel={tp("launches.projects", {
-            count: groups.reduce((n, g) => n + g.count, 0),
-          })}
+          emirates={emirateViews}
           railCopy={{
             viewAllIn: tp.raw("offPlan.rail.viewAllIn") as string,
             previous: tp.raw("offPlan.rail.previous") as string,
@@ -242,11 +281,11 @@ export default async function NewProjectsPage({
           // The rail holds projects, so its "view every launch" opens every
           // project — not the property search, which lists units. An area's
           // own link below still narrows that search to the area.
-          allViewAllHref={LAUNCHES_PATH}
           allViewAllLabel={str(mapCopy, "all_cta_label")}
           groups={groups.map((g) => ({
             slug: g.slug,
             name: g.name,
+            emirate: g.emirate,
             // The true published total, not the number of cards on the rail —
             // it is what makes the "view all" link mean something.
             count: g.count,

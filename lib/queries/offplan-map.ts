@@ -21,7 +21,7 @@
 import type { AreaPin, AreaDot } from "@/lib/queries/area-map";
 import type { DevelopmentIndexRow } from "@/lib/queries/developments";
 
-const EMIRATE = "abu-dhabi";
+const DEFAULT_EMIRATE = "abu-dhabi";
 
 // Hand-verified Abu Dhabi area centroids — mirrors AREA_CENTROIDS in
 // lib/queries/area-map.ts (and 0039_area_geo_centroids.sql). Keep in
@@ -51,6 +51,7 @@ const RING_RADIUS = 0.011;
 export type OffplanAreaGroup = {
   slug: string;
   name: string;
+  emirate: string;
   count: number;
   projects: DevelopmentIndexRow[];
 };
@@ -131,6 +132,12 @@ export function buildOffplanMap(
    * plain dark head.
    */
   areaImages: Record<string, string> = {},
+  /**
+   * The emirate each area sits in (`listAreaEmirates`), keyed by area slug. It
+   * is what the Abu Dhabi / Dubai toggle filters on; an area missing here reads
+   * as Abu Dhabi, as a top-level area does on the home map.
+   */
+  areaEmirates: Record<string, string> = {},
 ): OffplanMapData {
   // Group projects by area slug, preserving input order (published_at desc).
   const byArea = new Map<
@@ -150,6 +157,7 @@ export function buildOffplanMap(
   const groups: OffplanAreaGroup[] = [];
 
   for (const [slug, { name, projects }] of byArea) {
+    const emirate = areaEmirates[slug] ?? DEFAULT_EMIRATE;
     const centroid = validPin(areaCentroids[slug]) ?? AREA_CENTROIDS[slug];
 
     // Projects the CMS has placed sit exactly where they were pinned; the rest
@@ -201,7 +209,7 @@ export function buildOffplanMap(
       id: `offplan-area:${slug}`,
       slug,
       name,
-      emirate: EMIRATE,
+      emirate,
       lng: anchor.lng,
       lat: anchor.lat,
       count: projects.length,
@@ -209,7 +217,7 @@ export function buildOffplanMap(
     });
     dots.push(...areaDots);
 
-    groups.push({ slug, name, count: projects.length, projects });
+    groups.push({ slug, name, emirate, count: projects.length, projects });
   }
 
   // Busiest areas first, then alphabetical — matches how the pins read.

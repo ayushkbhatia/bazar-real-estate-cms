@@ -29,6 +29,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AreaMapLazy } from "../area-map/area-map-lazy";
 import { AreaChips } from "../area-map/area-chips";
+import { EmirateToggle } from "../area-map/emirate-toggle";
 import { ProjectCarousel, type ProjectCarouselItem } from "./project-carousel";
 import { fluid } from "../marketing/fluid";
 import { Eyebrow } from "@/components/brand/eyebrow";
@@ -41,6 +42,8 @@ import type { AreaPin, AreaDot } from "@/lib/queries/area-map";
 export type OffplanGroupView = {
   slug: string;
   name: string;
+  /** The emirate it sits in — what the toggle above the map filters on. */
+  emirate: string;
   /** Published projects in the area — may exceed the number of cards shown. */
   count: number;
   /** The count in words, in the page's language (server-translated). */
@@ -57,6 +60,21 @@ export type OffplanRailCard = {
   areaSlug: string;
   /** The server-rendered `DevelopmentCard`. */
   node: React.ReactNode;
+};
+
+export type OffplanEmirateView = {
+  /** Section heading. */
+  heading: string;
+  /** Intro paragraph under the heading; omitted when blank. */
+  body: string | null;
+  /** Rail heading while no area is selected, e.g. "Across Abu Dhabi". */
+  allLabel: string;
+  /** Published projects across every area on this emirate's map. */
+  allCount: number;
+  /** `allCount` in words, in the page's language. */
+  allCountLabel?: string;
+  /** Where the unfiltered rail's "view all" points. */
+  allViewAllHref: string;
 };
 
 const dotHref = (d: AreaDot) => `/off-plan/${d.slug}`;
@@ -93,16 +111,11 @@ export function OffplanMapExplorer({
   dots,
   groups,
   cards,
-  allLabel,
-  allCount,
-  allCountLabel,
+  emirates,
   railCopy,
   showAllLabel = "Show all areas",
-  allViewAllHref = null,
   allViewAllLabel = null,
   eyebrow = "On the map",
-  heading = "Explore new projects across Abu Dhabi.",
-  body = "Zoom into a community and tap a project to open its details — or pick an area below to filter the launches.",
 }: {
   areas: AreaPin[];
   dots: AreaDot[];
@@ -110,26 +123,17 @@ export function OffplanMapExplorer({
   groups: OffplanGroupView[];
   /** Every card on the rail, in area order, each tagged with its area. */
   cards: OffplanRailCard[];
-  /** Rail heading while no area is selected, e.g. "Across Abu Dhabi". */
-  allLabel: string;
-  /** Published projects across every area on the map. */
-  allCount: number;
-  /** `allCount` in words, in the page's language. */
-  allCountLabel?: string;
+  /** The words and totals that change with the Abu Dhabi / Dubai toggle. */
+  emirates: Record<string, OffplanEmirateView>;
   /** The rail's own words, server-translated (see ProjectCarousel `copy`). */
   railCopy?: Partial<Record<"viewAllIn" | "previous" | "more" | "track", string>>;
   /** The "undo the area filter" button. */
   showAllLabel?: string;
-  /** Where the unfiltered rail's "view all" points. */
-  allViewAllHref?: string | null;
   allViewAllLabel?: string | null;
   /** Section eyebrow — editable from the /off-plan master page. */
   eyebrow?: string;
-  /** Section heading. */
-  heading?: string;
-  /** Intro paragraph under the heading; omitted when blank. */
-  body?: string | null;
 }) {
+  const [emirate, setEmirate] = useState("abu-dhabi");
   const [focusSlug, setFocusSlug] = useState<string | null>(null);
   const [frameRef, mapReady] = useNearViewport<HTMLDivElement>();
 
@@ -140,14 +144,26 @@ export function OffplanMapExplorer({
     [groups, focusSlug],
   );
 
+  const view = emirates[emirate] ?? emirates["abu-dhabi"];
+  const emirateAreas = useMemo(
+    () => areas.filter((a) => a.emirate === emirate),
+    [areas, emirate],
+  );
+  const emirateSlugs = useMemo(
+    () => new Set(groups.filter((g) => g.emirate === emirate).map((g) => g.slug)),
+    [groups, emirate],
+  );
+
   const items: ProjectCarouselItem[] = useMemo(
     () =>
       cards.map((c) => ({
         key: c.key,
         node: c.node,
-        hidden: focusSlug !== null && c.areaSlug !== focusSlug,
+        hidden: focusSlug
+          ? c.areaSlug !== focusSlug
+          : !emirateSlugs.has(c.areaSlug),
       })),
-    [cards, focusSlug],
+    [cards, focusSlug, emirateSlugs],
   );
 
   // Chips toggle: clicking the active area again clears the filter.
@@ -163,13 +179,22 @@ export function OffplanMapExplorer({
             className="serif mt-3 font-normal text-bz-ink"
             style={{ fontSize: fluid(40), letterSpacing: "-0.025em", lineHeight: 1.04 }}
           >
-            {heading}
+            {view.heading}
           </h2>
-          {body ? (
+          {view.body ? (
             <p className="mt-4 max-w-[52ch] text-[15px] md:text-[16px] text-bz-ink-2 leading-relaxed">
-              {body}
+              {view.body}
             </p>
           ) : null}
+        </div>
+        <div className="flex items-center">
+          <EmirateToggle
+            emirate={emirate}
+            onChange={(k) => {
+              setEmirate(k);
+              setFocusSlug(null);
+            }}
+          />
         </div>
       </div>
 
@@ -181,7 +206,7 @@ export function OffplanMapExplorer({
           <AreaMapLazy
             areas={areas}
             dots={dots}
-            emirate="abu-dhabi"
+            emirate={emirate}
             focusSlug={focusSlug}
             onSelectArea={setFocusSlug}
             mode="explore"
@@ -195,7 +220,7 @@ export function OffplanMapExplorer({
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <AreaChips areas={areas} activeSlug={focusSlug} onSelect={onSelect} />
+        <AreaChips areas={emirateAreas} activeSlug={focusSlug} onSelect={onSelect} />
         {focusSlug ? (
           <button
             type="button"
@@ -216,17 +241,17 @@ export function OffplanMapExplorer({
       </div>
 
       {/* One rail for the whole section — the chips above choose what it shows */}
-      {cards.length > 0 ? (
+      {view.allCount > 0 ? (
         <div className="mt-12 md:mt-14">
           <ProjectCarousel
-            name={selected?.name ?? allLabel}
-            count={selected?.count ?? allCount}
-            countLabel={selected ? selected.countLabel : allCountLabel}
+            name={selected?.name ?? view.allLabel}
+            count={selected?.count ?? view.allCount}
+            countLabel={selected ? selected.countLabel : view.allCountLabel}
             copy={railCopy}
             items={items}
-            viewAllHref={selected ? selected.viewAllHref : allViewAllHref}
+            viewAllHref={selected ? selected.viewAllHref : view.allViewAllHref}
             viewAllLabel={selected ? selected.viewAllLabel : allViewAllLabel}
-            resetKey={focusSlug}
+            resetKey={focusSlug ?? emirate}
           />
         </div>
       ) : null}

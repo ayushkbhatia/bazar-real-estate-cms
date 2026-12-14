@@ -24,3 +24,28 @@ export type EmirateSlug = (typeof EMIRATE_SLUGS)[number];
 export function emirateMessageKey(slug: string): string {
   return slug === "dubai" ? "emirates.dubai" : "emirates.abuDhabi";
 }
+
+/**
+ * The copy on the off-plan pages is written about Abu Dhabi, and an editor's
+ * saved headline names it outright ("New Developments in Abu Dhabi"). So
+ * switching city swaps the name inside the words already there rather than
+ * asking for a second set of fields.
+ */
+const ABU_DHABI_NAMED = /Abu Dhabi|أبو ?ظبي/;
+
+/** `text` with every mention of Abu Dhabi replaced by `city`. */
+export function swapCity(text: string, city: string): string {
+  return text.replace(new RegExp(ABU_DHABI_NAMED, "g"), city);
+}
+
+/** `text` around its first mention of Abu Dhabi, or null when it has none. */
+export function splitOnCity(
+  text: string,
+): { before: string; after: string } | null {
+  const match = ABU_DHABI_NAMED.exec(text);
+  if (!match) return null;
+  return {
+    before: text.slice(0, match.index),
+    after: text.slice(match.index + match[0].length),
+  };
+}

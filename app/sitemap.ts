@@ -27,6 +27,7 @@ const STATIC_ROUTES: {
   { path: "/off-plan", changeFrequency: "weekly", priority: 0.7 },
   // Every published project in one grid — the rail's "view every launch".
   { path: "/off-plan/launches", changeFrequency: "weekly", priority: 0.7 },
+  { path: "/off-plan/launches/dubai", changeFrequency: "weekly", priority: 0.6 },
   { path: "/commercial", changeFrequency: "weekly", priority: 0.6 },
   { path: "/developments", changeFrequency: "weekly", priority: 0.7 },
   { path: "/buy/ready", changeFrequency: "weekly", priority: 0.7 },

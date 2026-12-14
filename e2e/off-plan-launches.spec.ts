@@ -93,3 +93,15 @@ test("the back link returns to New Projects", async ({ page }) => {
   await back.click();
   await expect(page).toHaveURL(/\/off-plan$/, NAVIGATION);
 });
+
+test("the headline's city dropdown opens Dubai's launches", async ({
+  page,
+}) => {
+  await openLaunches(page);
+  const picker = page.locator("main h1 button");
+
+  await picker.click();
+  await page.locator("main h1").getByRole("link", { name: "Dubai" }).click();
+  await expect(page).toHaveURL(/\/off-plan\/launches\/dubai$/, NAVIGATION);
+  await expect(picker).toHaveText("Dubai");
+});

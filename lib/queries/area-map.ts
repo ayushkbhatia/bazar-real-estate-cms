@@ -305,6 +305,34 @@ export async function listAreaHeroImages(): Promise<Record<string, string>> {
   }
 }
 
+/**
+ * The emirate every area sits in, keyed by area slug. Areas with no emirate
+ * above them are left out, and callers read those as Abu Dhabi.
+ */
+export async function listAreaEmirates(): Promise<Record<string, string>> {
+  if (!isSupabaseConfigured) return {};
+  try {
+    const sb = createSupabasePublicClient();
+    const { data } = await sb.from("areas").select("id, slug, kind, parent_id");
+    const byId = new Map((data ?? []).map((a) => [a.id, a]));
+    const out: Record<string, string> = {};
+    for (const area of data ?? []) {
+      let node: typeof area | undefined = area;
+      // Bounded: emirate › area › sub-community › building.
+      for (let depth = 0; node && depth < 4; depth++) {
+        if (node.kind === "emirate") {
+          out[area.slug] = node.slug;
+          break;
+        }
+        node = node.parent_id ? byId.get(node.parent_id) : undefined;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────
 // listAreaPins
 // ─────────────────────────────────────────────────────────────────────
