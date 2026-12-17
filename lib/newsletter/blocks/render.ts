@@ -58,6 +58,14 @@ const FONTS = {
 const PAD: Record<string, number> = { none: 0, s: 16, m: 32, l: 52 };
 const HEADING_PX: Record<string, number> = { s: 20, m: 26, l: 32, xl: 42 };
 
+const TEXT_SCALE: Record<string, number> = { s: 0.85, l: 1.2 };
+
+/** `px` at the size a text was given (`<key>_size`); unchanged when it has none. */
+function sz(props: Props, key: string, px: number): number {
+  const factor = TEXT_SCALE[String(props[`${key}_size`])];
+  return factor ? Math.round(px * factor) : px;
+}
+
 type Ctx = DesignRenderContext & {
   settings: DesignSettings;
   rtl: boolean;
@@ -221,16 +229,17 @@ function row(inner: string, props: Props, ctx: Ctx, opts: { gutter?: boolean; pa
   return `<tr><td class="${gutter ? "px" : ""}" ${dirAttr(ctx)}${fillOf.attrs} style="${fillOf.style}padding:${pad}px ${gutter}px">${inner}</td></tr>`;
 }
 
-function eyebrow(text: string, ctx: Ctx, align: string, ink: string): string {
+function eyebrow(p: Props, ctx: Ctx, align: string, ink: string): string {
+  const text = localText(p, "eyebrow", ctx.locale);
   if (!text) return "";
   ctx.text.push(text.toUpperCase());
   const style = ctx.rtl
-    ? `font-family:${arabic(ctx).body};font-size:13px;font-weight:600`
-    : `font-family:${FONTS.sans};font-size:11px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase`;
+    ? `font-family:${arabic(ctx).body};font-size:${sz(p, "eyebrow", 13)}px;font-weight:600`
+    : `font-family:${FONTS.sans};font-size:${sz(p, "eyebrow", 11)}px;font-weight:600;letter-spacing:0.18em;text-transform:uppercase`;
   return `<p style="margin:0 0 10px 0;${style};color:${ink};text-align:${align}">${inline(text, ctx, ink)}</p>`;
 }
 
-function headingHtml(text: string, ctx: Ctx, o: { size: unknown; align: string; ink: string; font?: unknown; cls?: string; level?: 1 | 2 }): string {
+function headingHtml(text: string, ctx: Ctx, o: { size: unknown; align: string; ink: string; font?: unknown; cls?: string; level?: 1 | 2; own?: { props: Props; key: string } }): string {
   if (!text) return "";
   ctx.text.push(text);
   const px = HEADING_PX[String(o.size)] ?? 26;
@@ -238,7 +247,8 @@ function headingHtml(text: string, ctx: Ctx, o: { size: unknown; align: string; 
   const family = font(ctx, which);
   const serif = !ctx.rtl && family === FONTS.serif;
   const weight = ctx.rtl ? arabic(ctx).headingWeight : serif ? 400 : 600;
-  const size = ctx.rtl ? Math.round(px * 0.82) : px;
+  const base = ctx.rtl ? Math.round(px * 0.82) : px;
+  const size = o.own ? sz(o.own.props, o.own.key, base) : base;
   const tag = o.level === 1 ? "h1" : "h2";
   return `<${tag}${o.cls ? ` class="${o.cls}"` : ""} style="margin:0 0 12px 0;font-family:${family};font-size:${size}px;line-height:1.2;font-weight:${weight};color:${o.ink};text-align:${o.align}${serif ? ";letter-spacing:-0.01em" : ""}">${inline(text, ctx, o.ink)}</${tag}>`;
 }
@@ -247,7 +257,7 @@ function bodyStyle(ctx: Ctx, ink: string, align: string, size = 15): string {
   return `font-family:${font(ctx, "body")};font-size:${ctx.rtl ? size + 1 : size}px;line-height:${ctx.rtl ? 1.8 : 1.6};color:${ink};text-align:${align}`;
 }
 
-type ButtonSpec = { label: string; url: unknown; fill: string; ink: string; style: unknown; shape?: unknown; fullWidth?: boolean; align: string };
+type ButtonSpec = { sizeOf: { props: Props; key: string }; label: string; url: unknown; fill: string; ink: string; style: unknown; shape?: unknown; fullWidth?: boolean; align: string };
 
 function button(b: ButtonSpec, ctx: Ctx): string {
   const to = href(b.url, ctx);
@@ -256,15 +266,15 @@ function button(b: ButtonSpec, ctx: Ctx): string {
   const label = inline(b.label, ctx, b.ink);
   if (b.style === "link") {
     const arrow = ctx.rtl ? "&larr;" : "&rarr;";
-    return `<p style="margin:0;text-align:${b.align}"><a href="${esc(to)}" style="font-family:${font(ctx, "body")};font-size:14px;font-weight:600;color:${b.fill};text-decoration:none;border-bottom:1px solid ${b.fill}">${label} ${arrow}</a></p>`;
+    return `<p style="margin:0;text-align:${b.align}"><a href="${esc(to)}" style="font-family:${font(ctx, "body")};font-size:${sz(b.sizeOf.props, b.sizeOf.key, 14)}px;font-weight:600;color:${b.fill};text-decoration:none;border-bottom:1px solid ${b.fill}">${label} ${arrow}</a></p>`;
   }
   const radius = b.shape === "pill" ? 999 : b.shape === "rounded" ? 6 : 0;
   const outline = b.style === "outline";
   const bg = outline ? "transparent" : b.fill;
   const ink = outline ? b.fill : b.ink;
   const type = ctx.rtl
-    ? `font-family:${arabic(ctx).body};font-size:14px;font-weight:600`
-    : `font-family:${FONTS.sans};font-size:12px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase`;
+    ? `font-family:${arabic(ctx).body};font-size:${sz(b.sizeOf.props, b.sizeOf.key, 14)}px;font-weight:600`
+    : `font-family:${FONTS.sans};font-size:${sz(b.sizeOf.props, b.sizeOf.key, 12)}px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase`;
   const width = b.fullWidth ? ' width="100%"' : "";
   // `border-collapse:separate`: the email's reset collapses every table, and a
   // collapsed cell draws no rounded corners — a pill came out square.
@@ -275,6 +285,7 @@ function blockButton(props: Props, ctx: Ctx, align: string, prefix = "button"): 
   return button(
     {
       label: localText(props, `${prefix}Label`, ctx.locale),
+      sizeOf: { props, key: `${prefix}Label` },
       url: props[`${prefix}Url`],
       fill: color(props[`${prefix}Color`], ctx.settings.buttonColor),
       ink: color(props[`${prefix}TextColor`], ctx.settings.buttonTextColor),
@@ -365,20 +376,20 @@ const DRAW: Record<string, Drawer> = {
     const projectLogo = projectLogoImg(p, ctx, align);
     const note = localText(p, "note", ctx.locale);
     const copy = [
-      eyebrow(localText(p, "eyebrow", ctx.locale), ctx, align, ink),
-      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "xl", align, ink, cls: "hero-h", level: 1 }),
+      eyebrow(p, ctx, align, ink),
+      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "xl", align, ink, cls: "hero-h", level: 1, own: { props: p, key: "heading" } }),
       p.subheadingStyle === "caps"
-        ? capsLine(localText(p, "subheading", ctx.locale), ctx, align, ink)
-        : headingHtml(localText(p, "subheading", ctx.locale), ctx, { size: "m", align, ink }),
-      pill(localText(p, "tag", ctx.locale), ctx, align, ink),
+        ? capsLine(p, ctx, align, ink)
+        : headingHtml(localText(p, "subheading", ctx.locale), ctx, { size: "m", align, ink, own: { props: p, key: "subheading" } }),
+      pill(p, ctx, align, ink),
       localText(p, "text", ctx.locale)
-        ? (ctx.text.push(plain(localText(p, "text", ctx.locale), ctx)), paragraphs(localText(p, "text", ctx.locale), ctx, bodyStyle(ctx, ink, align, 16), ink))
+        ? (ctx.text.push(plain(localText(p, "text", ctx.locale), ctx)), paragraphs(localText(p, "text", ctx.locale), ctx, bodyStyle(ctx, ink, align, sz(p, "text", 16)), ink))
         : "",
       cta ? `<div style="height:22px;line-height:22px">&nbsp;</div>${cta}` : "",
       note
         ? bottomLogo
-          ? `<p style="margin:20px 0 0 0;${bodyStyle(ctx, ink, align, 10)};opacity:0.85">${inline(note, ctx, ink)}</p>`
-          : `<p style="margin:28px 0 0 0;${bodyStyle(ctx, ink, align, 11)};opacity:0.85">${inline(note, ctx, ink)}</p>`
+          ? `<p style="margin:20px 0 0 0;${bodyStyle(ctx, ink, align, sz(p, "note", 10))};opacity:0.85">${inline(note, ctx, ink)}</p>`
+          : `<p style="margin:28px 0 0 0;${bodyStyle(ctx, ink, align, sz(p, "note", 11))};opacity:0.85">${inline(note, ctx, ink)}</p>`
         : "",
     ].join("");
     /*
@@ -410,7 +421,7 @@ const DRAW: Record<string, Drawer> = {
     const to = href(p.linkUrl, ctx);
     if (!label || !to) return row(`<div style="text-align:${align}">${logo}</div>`, p, ctx);
     ctx.text.push(`${plain(label, ctx)}: ${to}`);
-    const link = `<a href="${esc(to)}" style="font-family:${font(ctx, "sans")};font-size:12px;color:${ink};text-decoration:underline">${inline(label, ctx, ink)}</a>`;
+    const link = `<a href="${esc(to)}" style="font-family:${font(ctx, "sans")};font-size:${sz(p, "linkLabel", 12)}px;color:${ink};text-decoration:underline">${inline(label, ctx, ink)}</a>`;
     return row(
       `<table ${TABLE} ${dirAttr(ctx)} width="100%"><tr><td valign="middle" style="text-align:${ctx.rtl ? "right" : "left"}">${logo}</td><td valign="middle" style="text-align:${ctx.rtl ? "left" : "right"}">${link}</td></tr></table>`,
       p,
@@ -422,7 +433,7 @@ const DRAW: Record<string, Drawer> = {
     const align = alignOf(p.align, ctx);
     const ink = color(p.textColor, ctx.settings.headingColor);
     return row(
-      eyebrow(localText(p, "eyebrow", ctx.locale), ctx, align, color(p.textColor, ctx.settings.mutedColor)) +
+      eyebrow(p, ctx, align, color(p.textColor, ctx.settings.mutedColor)) +
         headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align, ink, font: p.font }).replace("margin:0 0 12px 0", "margin:0"),
       p,
       ctx,
@@ -442,13 +453,13 @@ const DRAW: Record<string, Drawer> = {
     const ink = color(p.textColor, ctx.settings.textColor);
     const value = localText(p, "text", ctx.locale);
     const head =
-      eyebrow(localText(p, "eyebrow", ctx.locale), ctx, align, color(p.textColor, ctx.settings.mutedColor)) +
+      eyebrow(p, ctx, align, color(p.textColor, ctx.settings.mutedColor)) +
       headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align, ink: color(p.textColor, ctx.settings.headingColor) });
     if (value) ctx.text.push(plain(value, ctx));
     const cta = blockButton(p, ctx, align);
     return row(
       head +
-        (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align), ctx.settings.linkColor) : "") +
+        (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align, sz(p, "text", 15)), ctx.settings.linkColor) : "") +
         (cta ? `<div style="height:24px;line-height:24px">&nbsp;</div>${cta}` : ""),
       p,
       ctx,
@@ -464,15 +475,16 @@ const DRAW: Record<string, Drawer> = {
     const close = ctx.rtl ? "&raquo;" : "&rdquo;";
     ctx.text.push(`“${plain(quote, ctx)}”`);
     const portrait = imageUrl(p.portrait, ctx, { width: 56, ratio: 1 });
-    const who = [localText(p, "author", ctx.locale), localText(p, "role", ctx.locale)].filter(Boolean);
+    const author = localText(p, "author", ctx.locale);
+    const who = [author, localText(p, "role", ctx.locale)].filter(Boolean);
     if (who.length) ctx.text.push(`— ${who.join(", ")}`);
     return row(
-      `<p style="margin:0 0 18px 0;font-family:${font(ctx, "heading")};font-size:${ctx.rtl ? 20 : 24}px;line-height:1.35;color:${ink};text-align:${align}${!ctx.rtl && ctx.settings.headingFont === "serif" ? ";font-style:italic" : ""}">${open}${inline(quote, ctx, ink)}${close}</p>` +
+      `<p style="margin:0 0 18px 0;font-family:${font(ctx, "heading")};font-size:${sz(p, "quote", ctx.rtl ? 20 : 24)}px;line-height:1.35;color:${ink};text-align:${align}${!ctx.rtl && ctx.settings.headingFont === "serif" ? ";font-style:italic" : ""}">${open}${inline(quote, ctx, ink)}${close}</p>` +
         (portrait
           ? `<img src="${esc(portrait)}" alt="" width="56" height="56" style="display:${align === "center" ? "block;margin:0 auto 10px" : "block;margin:0 0 10px"};width:56px;height:56px;border-radius:28px;object-fit:cover;border:0">`
           : "") +
         (who.length
-          ? `<p style="margin:0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), align, 13)}"><strong>${inline(who[0]!, ctx, ink)}</strong>${who[1] ? `<br>${inline(who[1], ctx, ink)}` : ""}</p>`
+          ? `<p style="margin:0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), align, sz(p, author ? "author" : "role", 13))}"><strong>${inline(who[0]!, ctx, ink)}</strong>${who[1] ? `<br><span style="font-size:${sz(p, "role", 13) + (ctx.rtl ? 1 : 0)}px">${inline(who[1], ctx, ink)}</span>` : ""}</p>`
           : ""),
       p,
       ctx,
@@ -491,7 +503,7 @@ const DRAW: Record<string, Drawer> = {
     const caption = localText(p, "caption", ctx.locale);
     if (caption) ctx.text.push(plain(caption, ctx));
     const cap = caption
-      ? `<p class="px" style="margin:10px 0 0 0;padding:0 ${bleed ? GUTTER : 0}px;${bodyStyle(ctx, ctx.settings.mutedColor, alignOf("start", ctx), 12)}">${inline(caption, ctx, ctx.settings.linkColor)}</p>`
+      ? `<p class="px" style="margin:10px 0 0 0;padding:0 ${bleed ? GUTTER : 0}px;${bodyStyle(ctx, ctx.settings.mutedColor, alignOf("start", ctx), sz(p, "caption", 12))}">${inline(caption, ctx, ctx.settings.linkColor)}</p>`
       : "";
     return row(html + cap, p, ctx, { gutter: !bleed });
   },
@@ -502,13 +514,13 @@ const DRAW: Record<string, Drawer> = {
     const picture = img(p.image, localText(p, "alt", ctx.locale), 250, ctx);
     const value = localText(p, "text", ctx.locale);
     const head =
-      eyebrow(localText(p, "eyebrow", ctx.locale), ctx, align, ctx.settings.mutedColor) +
-      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align, ink: color(p.textColor, ctx.settings.headingColor) });
+      eyebrow(p, ctx, align, ctx.settings.mutedColor) +
+      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align, ink: color(p.textColor, ctx.settings.headingColor), own: { props: p, key: "heading" } });
     if (value) ctx.text.push(plain(value, ctx));
     const cta = blockButton(p, ctx, align);
     const words =
       head +
-      (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align, 14), ctx.settings.linkColor) : "") +
+      (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align, sz(p, "text", 14)), ctx.settings.linkColor) : "") +
       (cta ? `<div style="height:16px;line-height:16px">&nbsp;</div>${cta}` : "");
     const cells = picture ? (p.side === "end" ? [words, picture] : [picture, words]) : [words];
     return row(columns(cells, ctx, { gap: 28, valign: "middle" }), p, ctx);
@@ -527,7 +539,7 @@ const DRAW: Record<string, Drawer> = {
       if (caption) ctx.text.push(plain(caption, ctx));
       return (
         img(i.image, localText(i, "alt", ctx.locale), width, ctx, { rounded: p.rounded === true, link: i.link, ratio }) +
-        (caption ? `<p style="margin:8px 0 0 0;${bleed ? "padding:0 8px;" : ""}${bodyStyle(ctx, ctx.settings.mutedColor, alignOf("start", ctx), 12)}">${inline(caption, ctx, ctx.settings.linkColor)}</p>` : "")
+        (caption ? `<p style="margin:8px 0 0 0;${bleed ? "padding:0 8px;" : ""}${bodyStyle(ctx, ctx.settings.mutedColor, alignOf("start", ctx), sz(i, "caption", 12))}">${inline(caption, ctx, ctx.settings.linkColor)}</p>` : "")
       );
     });
     return row(columns(cells, ctx, { gap }), p, ctx, { gutter: !bleed });
@@ -546,8 +558,8 @@ const DRAW: Record<string, Drawer> = {
       const icon = imageUrl(i.icon);
       return (
         (icon ? `<div style="margin:0 0 12px 0;text-align:${align}">${img(i.icon, title, iconWidth, ctx).replace("display:block;", align === "center" ? "display:block;margin:0 auto;" : "display:block;")}</div>` : "") +
-        (title ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "body")};font-size:${ctx.rtl ? 16 : 15}px;font-weight:600;line-height:1.3;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(title, ctx, ink)}</p>` : "") +
-        (body ? `<p style="margin:0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), align, 13)};line-height:1.45">${inline(body, ctx, ctx.settings.linkColor)}</p>` : "")
+        (title ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "body")};font-size:${sz(i, "title", ctx.rtl ? 16 : 15)}px;font-weight:600;line-height:1.3;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(title, ctx, ink)}</p>` : "") +
+        (body ? `<p style="margin:0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), align, sz(i, "text", 13))};line-height:1.45">${inline(body, ctx, ctx.settings.linkColor)}</p>` : "")
       );
     });
     return row(
@@ -572,15 +584,15 @@ const DRAW: Record<string, Drawer> = {
       const body = localText(i, "text", ctx.locale);
       ctx.text.push([title, body].filter(Boolean).map((t) => plain(t, ctx)).join(" — "));
       const link = button(
-        { label: localText(i, "linkLabel", ctx.locale), url: i.url, fill: ctx.settings.linkColor, ink, style: "link", align },
+        { label: localText(i, "linkLabel", ctx.locale), sizeOf: { props: i, key: "linkLabel" }, url: i.url, fill: ctx.settings.linkColor, ink, style: "link", align },
         ctx,
       );
       return `<table ${TABLE} ${dirAttr(ctx)} width="100%" bgcolor="${card}" style="background:${card}"><tr><td>${img(i.image, title, width, ctx, { link: i.url })}</td></tr><tr><td style="padding:16px 18px 18px">${
-        title ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "heading")};font-size:${ctx.rtl ? 17 : 19}px;line-height:1.25;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(title, ctx, ink)}</p>` : ""
-      }${body ? `<p style="margin:0 0 12px 0;${bodyStyle(ctx, ink, align, 13)}">${inline(body, ctx, ctx.settings.linkColor)}</p>` : ""}${link}</td></tr></table>`;
+        title ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "heading")};font-size:${sz(i, "title", ctx.rtl ? 17 : 19)}px;line-height:1.25;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(title, ctx, ink)}</p>` : ""
+      }${body ? `<p style="margin:0 0 12px 0;${bodyStyle(ctx, ink, align, sz(i, "text", 13))}">${inline(body, ctx, ctx.settings.linkColor)}</p>` : ""}${link}</td></tr></table>`;
     });
     return row(
-      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align: "center", ink: color(p.textColor, ctx.settings.headingColor) }) +
+      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align: "center", ink: color(p.textColor, ctx.settings.headingColor), own: { props: p, key: "heading" } }) +
         columns(cells, ctx, { gap: 16 }),
       p,
       ctx,
@@ -598,10 +610,10 @@ const DRAW: Record<string, Drawer> = {
       const value = localText(i, "value", ctx.locale);
       const label = localText(i, "label", ctx.locale);
       ctx.text.push(`${plain(value, ctx)} — ${plain(label, ctx)}`);
-      return `<p style="margin:0 0 ${large ? 6 : 4}px 0;font-family:${font(ctx, "heading")};font-size:${px}px;line-height:1.1;color:${valueInk};text-align:center"><bdi>${inline(value, ctx, valueInk)}</bdi></p><p style="margin:0;${bodyStyle(ctx, labelInk, "center", large ? 13 : 12)}">${inline(label, ctx, valueInk)}</p>`;
+      return `<p style="margin:0 0 ${large ? 6 : 4}px 0;font-family:${font(ctx, "heading")};font-size:${px}px;line-height:1.1;color:${valueInk};text-align:center"><bdi>${inline(value, ctx, valueInk)}</bdi></p><p style="margin:0;${bodyStyle(ctx, labelInk, "center", sz(i, "label", large ? 13 : 12))}">${inline(label, ctx, valueInk)}</p>`;
     });
     return row(
-      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align: "center", ink: color(p.textColor, ctx.settings.headingColor) }).replace(
+      headingHtml(localText(p, "heading", ctx.locale), ctx, { size: "m", align: "center", ink: color(p.textColor, ctx.settings.headingColor), own: { props: p, key: "heading" } }).replace(
         "margin:0 0 12px 0",
         "margin:0 0 20px 0",
       ) + columns(cells, ctx, { gap: 12, valign: "middle", dividers: p.dividers === true ? rgba(labelInk, 0.5) : undefined }),
@@ -612,7 +624,7 @@ const DRAW: Record<string, Drawer> = {
 
   tiles(p, ctx) {
     const list = items(p)
-      .map((i) => ({ value: localText(i, "value", ctx.locale).trim(), label: localText(i, "label", ctx.locale).trim() }))
+      .map((i) => ({ item: i, value: localText(i, "value", ctx.locale).trim(), label: localText(i, "label", ctx.locale).trim() }))
       .filter((t) => t.value || t.label);
     if (list.length === 0) return "";
     const n = Math.min(4, Math.max(2, Number(p.columns) || 3));
@@ -624,16 +636,16 @@ const DRAW: Record<string, Drawer> = {
     const radius = p.shape === "square" ? 0 : 10;
     const height = list.some((t) => t.value) ? 80 : 56;
     ctx.text.push(list.map((t) => [t.value, t.label].filter(Boolean).map((v) => plain(v, ctx)).join(" ")).join(" · "));
-    const label = (t: string, alone: boolean) =>
+    const label = (i: Props, t: string, alone: boolean) =>
       ctx.rtl
-        ? `<p style="margin:0;font-family:${arabic(ctx).body};font-size:${alone ? 15 : 13}px;line-height:1.35;font-weight:600;color:${ink};text-align:center">${inline(t, ctx, ink)}</p>`
-        : `<p style="margin:0;font-family:${FONTS.sans};font-size:${alone ? 12 : 11}px;line-height:1.3;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${ink};text-align:center">${inline(t, ctx, ink)}</p>`;
-    const tile = (t: { value: string; label: string }) =>
+        ? `<p style="margin:0;font-family:${arabic(ctx).body};font-size:${sz(i, "label", alone ? 15 : 13)}px;line-height:1.35;font-weight:600;color:${ink};text-align:center">${inline(t, ctx, ink)}</p>`
+        : `<p style="margin:0;font-family:${FONTS.sans};font-size:${sz(i, "label", alone ? 12 : 11)}px;line-height:1.3;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:${ink};text-align:center">${inline(t, ctx, ink)}</p>`;
+    const tile = (t: { item: Props; value: string; label: string }) =>
       `<td width="${width}" height="${height}" align="center" valign="middle" style="width:${width}px;height:${height}px;padding:6px 8px;border:1px solid ${ink};border-color:${rgba(ink, 0.55)};border-radius:${radius}px;${fill && strength > 0 ? `background:${rgba(fill, strength)};` : ""}">${
         t.value
-          ? `<p style="margin:0 0 2px 0;font-family:${font(ctx, "heading")};font-size:${ctx.rtl ? 24 : 30}px;line-height:1;color:${ink};text-align:center"><bdi>${inline(t.value, ctx, ink)}</bdi></p>`
+          ? `<p style="margin:0 0 2px 0;font-family:${font(ctx, "heading")};font-size:${sz(t.item, "value", ctx.rtl ? 24 : 30)}px;line-height:1;color:${ink};text-align:center"><bdi>${inline(t.value, ctx, ink)}</bdi></p>`
           : ""
-      }${t.label ? label(t.label, !t.value) : ""}</td>`;
+      }${t.label ? label(t.item, t.label, !t.value) : ""}</td>`;
     // Each row its own centred table, so a short last row sits in the middle.
     const rows: string[] = [];
     for (let i = 0; i < list.length; i += n) {
@@ -663,9 +675,10 @@ const DRAW: Record<string, Drawer> = {
     const px = { m: 40, l: 54, xl: 66 }[String(p.size)] ?? 54;
     const big = ctx.rtl ? Math.round(px * 0.8) : px;
     const small = Math.round(px * 0.44);
-    const unitStyle = ctx.rtl
-      ? `font-family:${arabic(ctx).body};font-size:${small}px;font-weight:700`
-      : `font-family:${FONTS.sans};font-size:${small}px;font-weight:700;letter-spacing:0.01em`;
+    const unitStyle = (key: string) =>
+      ctx.rtl
+      ? `font-family:${arabic(ctx).body};font-size:${sz(p, key, small)}px;font-weight:700`
+      : `font-family:${FONTS.sans};font-size:${sz(p, key, small)}px;font-weight:700;letter-spacing:0.01em`;
     /*
      * English leads with the currency, Arabic trails with it — "AED 1.66
      * Million", "1.66 مليون درهم" — derived from the language, the way the
@@ -674,18 +687,22 @@ const DRAW: Record<string, Drawer> = {
     const words = ctx.rtl ? ["", [unit, currency].filter(Boolean).join(" ")] : [currency, unit];
     ctx.text.push([label ? `${plain(label, ctx)}:` : "", words[0], value, words[1]].filter(Boolean).join(" "));
     if (note) ctx.text.push(plain(note, ctx));
-    const word = (w: string) => (w ? `<span style="${unitStyle};color:${valueInk}">${inline(w, ctx, valueInk)}</span>` : "");
+    const word = (w: string, key: string) => (w ? `<span style="${unitStyle(key)};color:${valueInk}">${inline(w, ctx, valueInk)}</span>` : "");
     const parts = [
-      word(words[0]!),
+      word(words[0]!, "currency"),
       `<span style="font-family:${font(ctx, "heading")};font-size:${big}px;line-height:1;color:${valueInk}"><bdi>${inline(value, ctx, valueInk)}</bdi></span>`,
-      word(words[1]!),
+      ...(!ctx.rtl
+        ? [word(unit, "unit")]
+        : unit && currency && p.unit_size !== p.currency_size
+          ? [word(unit, "unit"), word(currency, "currency")]
+          : [word(words[1]!, unit ? "unit" : "currency")]),
     ].filter(Boolean);
     return row(
       (label
-        ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "heading")};font-size:${ctx.rtl ? 24 : 30}px;line-height:1.2;${ctx.rtl ? `font-weight:${arabic(ctx).headingWeight};` : ""}color:${ink};text-align:center">${inline(label, ctx, ink)}</p>`
+        ? `<p style="margin:0 0 6px 0;font-family:${font(ctx, "heading")};font-size:${sz(p, "label", ctx.rtl ? 24 : 30)}px;line-height:1.2;${ctx.rtl ? `font-weight:${arabic(ctx).headingWeight};` : ""}color:${ink};text-align:center">${inline(label, ctx, ink)}</p>`
         : "") +
         `<p style="margin:0;line-height:1.15;text-align:center">${parts.join("&nbsp;")}</p>` +
-        (note ? `<p style="margin:8px 0 0 0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), "center", 12)}">${inline(note, ctx, ink)}</p>` : ""),
+        (note ? `<p style="margin:8px 0 0 0;${bodyStyle(ctx, color(p.textColor, ctx.settings.mutedColor), "center", sz(p, "note", 12))}">${inline(note, ctx, ink)}</p>` : ""),
       p,
       ctx,
     );
@@ -706,7 +723,7 @@ const DRAW: Record<string, Drawer> = {
         if (icon && (!name || (ctx.rtl && name === en && en === icon.label))) name = ctx.rtl ? icon.label_ar : icon.label;
         const own = imageUrl(i.image, ctx, { width: size, ratio: 1 });
         const src = own || (icon ? amenityIconUrl(ctx.siteUrl, icon.id, iconInk) : "");
-        return { name, src };
+        return { item: i, name, src };
       })
       .filter((a) => a.name || a.src);
     if (list.length === 0) return "";
@@ -717,12 +734,12 @@ const DRAW: Record<string, Drawer> = {
     if (group) ctx.text.push(ctx.rtl ? group : group.toUpperCase());
     ctx.text.push(list.map((a) => plain(a.name, ctx)).filter(Boolean).join(" · "));
     const cell = Math.floor(INNER / n);
-    const tile = (a: { name: string; src: string }) =>
+    const tile = (a: { item: Props; name: string; src: string }) =>
       `<td width="${cell}" valign="top" align="center" style="width:${cell}px;padding:0 4px">${
         a.src
           ? `<img src="${esc(a.src)}" alt="" width="${size}" height="${size}" style="display:block;margin:0 auto 8px;width:${size}px;height:${size}px;border:0;outline:none;text-decoration:none">`
           : ""
-      }${a.name ? `<p style="margin:0;${bodyStyle(ctx, ink, "center", 11)};line-height:1.3">${inline(a.name, ctx, ink)}</p>` : ""}</td>`;
+      }${a.name ? `<p style="margin:0;${bodyStyle(ctx, ink, "center", sz(a.item, "label", 11))};line-height:1.3">${inline(a.name, ctx, ink)}</p>` : ""}</td>`;
     const rows: string[] = [];
     for (let i = 0; i < list.length; i += n) {
       rows.push(
@@ -732,13 +749,13 @@ const DRAW: Record<string, Drawer> = {
     const groupLine = group
       ? `<p style="margin:0 0 16px 0;${
           ctx.rtl
-            ? `font-family:${arabic(ctx).body};font-size:14px;font-weight:700`
-            : `font-family:${FONTS.sans};font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase`
+            ? `font-family:${arabic(ctx).body};font-size:${sz(p, "group", 14)}px;font-weight:700`
+            : `font-family:${FONTS.sans};font-size:${sz(p, "group", 12)}px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase`
         };line-height:1.3;color:${color(p.textColor, ctx.settings.headingColor)};text-align:center">${inline(group, ctx, ink)}</p>`
       : "";
     return row(
       headingHtml(heading, ctx, { size: p.size, align: "center", ink: color(p.textColor, ctx.settings.headingColor) }) +
-        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ink, "center", 14), ink) + '<div style="height:18px;line-height:18px">&nbsp;</div>' : "") +
+        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ink, "center", sz(p, "intro", 14)), ink) + '<div style="height:18px;line-height:18px">&nbsp;</div>' : "") +
         groupLine +
         rows.join(""),
       p,
@@ -752,20 +769,21 @@ const DRAW: Record<string, Drawer> = {
     const chipFill = color(p.chipFill, "");
     const radius = p.shape === "pill" ? 999 : p.shape === "rounded" ? 6 : 0;
     const intro = localText(p, "intro", ctx.locale);
-    const labels = items(p)
-      .map((i) => localText(i, "label", ctx.locale))
-      .filter(Boolean);
+    const tags = items(p)
+      .map((i) => ({ item: i, label: localText(i, "label", ctx.locale) }))
+      .filter((t) => t.label);
+    const labels = tags.map((t) => t.label);
     if (intro) ctx.text.push(plain(intro, ctx));
     if (labels.length) ctx.text.push(labels.map((l) => plain(l, ctx)).join(" · "));
-    const pills = labels
+    const pills = tags
       .map(
-        (l) =>
-          `<span style="display:inline-block;margin:4px;padding:6px 14px;border:1px solid ${chip};border-radius:${radius}px;${chipFill ? `background:${chipFill};` : ""}font-family:${font(ctx, "body")};font-size:13px;line-height:1.3;color:${chip}">${inline(l, ctx, chip)}</span>`,
+        ({ item, label: l }) =>
+          `<span style="display:inline-block;margin:4px;padding:6px 14px;border:1px solid ${chip};border-radius:${radius}px;${chipFill ? `background:${chipFill};` : ""}font-family:${font(ctx, "body")};font-size:${sz(item, "label", 13)}px;line-height:1.3;color:${chip}">${inline(l, ctx, chip)}</span>`,
       )
       .join("");
     return row(
       headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align, ink: color(p.textColor, ctx.settings.headingColor) }) +
-        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, color(p.textColor, ctx.settings.textColor), align), ctx.settings.linkColor) + '<div style="height:10px;line-height:10px">&nbsp;</div>' : "") +
+        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, color(p.textColor, ctx.settings.textColor), align, sz(p, "intro", 15)), ctx.settings.linkColor) + '<div style="height:10px;line-height:10px">&nbsp;</div>' : "") +
         `<div style="text-align:${align}">${pills}</div>`,
       p,
       ctx,
@@ -776,24 +794,25 @@ const DRAW: Record<string, Drawer> = {
     const align = alignOf(p.align, ctx);
     const ink = color(p.textColor, ctx.settings.textColor);
     const rule = color(p.textColor, ctx.settings.mutedColor);
-    const entries = items(p)
-      .map((i) => localText(i, "text", ctx.locale))
-      .filter(Boolean);
+    const rowsIn = items(p)
+      .map((i) => ({ item: i, value: localText(i, "text", ctx.locale) }))
+      .filter((r) => r.value);
+    const entries = rowsIn.map((r) => r.value);
     if (entries.length === 0) return "";
     const intro = localText(p, "intro", ctx.locale);
     if (intro) ctx.text.push(plain(intro, ctx));
     for (const e of entries) ctx.text.push(`• ${plain(e, ctx)}`);
     const marker = { dot: "&bull;", check: "&#10003;", dash: "&ndash;", rule: "" }[String(p.marker)] ?? "";
     const start = ctx.rtl ? "right" : "left";
-    const line = (e: string) =>
-      `<tr><td ${dirAttr(ctx)} style="padding:7px 0;${p.marker === "rule" ? `border-bottom:1px solid ${rgba(rule, 0.35)};` : ""}${bodyStyle(ctx, ink, start, 14)}">${marker ? `<span style="color:${ctx.settings.linkColor};padding-${ctx.rtl ? "left" : "right"}:8px">${marker}</span>` : ""}${inline(e, ctx, ctx.settings.linkColor)}</td></tr>`;
+    const line = ({ item, value: e }: { item: Props; value: string }) =>
+      `<tr><td ${dirAttr(ctx)} style="padding:7px 0;${p.marker === "rule" ? `border-bottom:1px solid ${rgba(rule, 0.35)};` : ""}${bodyStyle(ctx, ink, start, sz(item, "text", 14))}">${marker ? `<span style="color:${ctx.settings.linkColor};padding-${ctx.rtl ? "left" : "right"}:8px">${marker}</span>` : ""}${inline(e, ctx, ctx.settings.linkColor)}</td></tr>`;
     const two = p.columns === "2" && entries.length > 1;
     const half = Math.ceil(entries.length / 2);
-    const lists = two ? [entries.slice(0, half), entries.slice(half)] : [entries];
+    const lists = two ? [rowsIn.slice(0, half), rowsIn.slice(half)] : [rowsIn];
     const tables = lists.map((l) => `<table ${TABLE} ${dirAttr(ctx)} width="100%">${l.map(line).join("")}</table>`);
     return row(
       headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align, ink: color(p.textColor, ctx.settings.headingColor) }) +
-        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ink, align), ctx.settings.linkColor) + '<div style="height:12px;line-height:12px">&nbsp;</div>' : "") +
+        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ink, align, sz(p, "intro", 15)), ctx.settings.linkColor) + '<div style="height:12px;line-height:12px">&nbsp;</div>' : "") +
         (two ? columns(tables, ctx, { gap: 32 }) : tables[0]),
       p,
       ctx,
@@ -804,7 +823,7 @@ const DRAW: Record<string, Drawer> = {
     const ink = color(p.textColor, ctx.settings.textColor);
     const rule = color(p.textColor, ctx.settings.mutedColor);
     const lines = items(p)
-      .map((i) => [localText(i, "label", ctx.locale), localText(i, "value", ctx.locale)] as const)
+      .map((i) => [localText(i, "label", ctx.locale), localText(i, "value", ctx.locale), i] as const)
       .filter(([l, v]) => l || v);
     if (lines.length === 0) return "";
     for (const [l, v] of lines) ctx.text.push(`${plain(l, ctx)}: ${plain(v, ctx)}`);
@@ -813,8 +832,8 @@ const DRAW: Record<string, Drawer> = {
     const border = p.rules === true ? `border-bottom:1px solid ${rgba(rule, 0.35)};` : "";
     const body = lines
       .map(
-        ([l, v]) =>
-          `<tr><td ${dirAttr(ctx)} valign="top" style="padding:8px 12px 8px 0;${border}${bodyStyle(ctx, ink, start, 14)}">${inline(l, ctx, ink)}</td><td ${dirAttr(ctx)} valign="top" style="padding:8px 0;${border}${bodyStyle(ctx, ink, end, 14)}${p.boldValues === true ? ";font-weight:600" : ""}"><bdi>${inline(v, ctx, ctx.settings.linkColor)}</bdi></td></tr>`,
+        ([l, v, i]) =>
+          `<tr><td ${dirAttr(ctx)} valign="top" style="padding:8px 12px 8px 0;${border}${bodyStyle(ctx, ink, start, sz(i, "label", 14))}">${inline(l, ctx, ink)}</td><td ${dirAttr(ctx)} valign="top" style="padding:8px 0;${border}${bodyStyle(ctx, ink, end, sz(i, "value", 14))}${p.boldValues === true ? ";font-weight:600" : ""}"><bdi>${inline(v, ctx, ctx.settings.linkColor)}</bdi></td></tr>`,
       )
       .join("");
     return row(
@@ -843,13 +862,13 @@ const DRAW: Record<string, Drawer> = {
       .filter(([, v]) => v.trim())
       .map(([icon, v, to]) => {
         ctx.text.push(v);
-        return `<a href="${esc(to(v.trim()))}" style="display:inline-block;margin-${ctx.rtl ? "left" : "right"}:14px;font-family:${font(ctx, "sans")};font-size:13px;color:${ctx.settings.linkColor};text-decoration:none"><img src="${esc(`${ctx.siteUrl}/email/social/${icon}-${iconTone(ink)}.png`)}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;width:14px;height:14px;border:0;margin-${ctx.rtl ? "left" : "right"}:5px"><bdi>${esc(v.trim())}</bdi></a>`;
+        return `<a href="${esc(to(v.trim()))}" style="display:inline-block;margin-${ctx.rtl ? "left" : "right"}:14px;font-family:${font(ctx, "sans")};font-size:${sz(p, icon, 13)}px;color:${ctx.settings.linkColor};text-decoration:none"><img src="${esc(`${ctx.siteUrl}/email/social/${icon}-${iconTone(ink)}.png`)}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;width:14px;height:14px;border:0;margin-${ctx.rtl ? "left" : "right"}:5px"><bdi>${esc(v.trim())}</bdi></a>`;
       })
       .join("");
     const words =
-      `<p style="margin:0 0 2px 0;font-family:${font(ctx, "heading")};font-size:${ctx.rtl ? 18 : 22}px;line-height:1.2;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(name, ctx, ink)}</p>` +
-      (role ? `<p style="margin:0 0 10px 0;${bodyStyle(ctx, ctx.settings.mutedColor, align, 13)}">${inline(role, ctx, ink)}</p>` : "") +
-      (said ? paragraphs(said, ctx, bodyStyle(ctx, ink, align, 14), ctx.settings.linkColor) : "") +
+      `<p style="margin:0 0 2px 0;font-family:${font(ctx, "heading")};font-size:${sz(p, "name", ctx.rtl ? 18 : 22)}px;line-height:1.2;color:${color(p.textColor, ctx.settings.headingColor)};text-align:${align}">${inline(name, ctx, ink)}</p>` +
+      (role ? `<p style="margin:0 0 10px 0;${bodyStyle(ctx, ctx.settings.mutedColor, align, sz(p, "role", 13))}">${inline(role, ctx, ink)}</p>` : "") +
+      (said ? paragraphs(said, ctx, bodyStyle(ctx, ink, align, sz(p, "text", 14)), ctx.settings.linkColor) : "") +
       (links ? `<p style="margin:10px 0 0 0">${links}</p>` : "");
     const pic = photo
       ? `<img src="${esc(photo)}" alt="${esc(name)}" width="96" height="96" style="display:block;width:96px;height:96px;border-radius:48px;object-fit:cover;border:0">`
@@ -867,6 +886,7 @@ const DRAW: Record<string, Drawer> = {
     const html = button(
       {
         label: localText(p, "label", ctx.locale),
+        sizeOf: { props: p, key: "label" },
         url: p.url,
         fill: color(p.buttonColor, ctx.settings.buttonColor),
         ink: color(p.buttonTextColor, ctx.settings.buttonTextColor),
@@ -885,14 +905,14 @@ const DRAW: Record<string, Drawer> = {
     const ink = color(p.textColor, "#FFFFFF");
     const value = localText(p, "text", ctx.locale);
     const head =
-      eyebrow(localText(p, "eyebrow", ctx.locale), ctx, align, ink) +
+      eyebrow(p, ctx, align, ink) +
       headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align, ink });
     if (value) ctx.text.push(plain(value, ctx));
     const first = blockButton(p, ctx, align, "primary");
     const second = blockButton(p, ctx, align, "secondary");
     return row(
       head +
-        (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align), ink) : "") +
+        (value ? paragraphs(value, ctx, bodyStyle(ctx, ink, align, sz(p, "text", 15)), ink) : "") +
         (first ? `<div style="height:22px;line-height:22px">&nbsp;</div>${first}` : "") +
         (second ? `<div style="height:12px;line-height:12px">&nbsp;</div>${second}` : ""),
       { ...p, background: color(p.background, "#003452") },
@@ -909,7 +929,7 @@ const DRAW: Record<string, Drawer> = {
     ctx.text.push(drawn.text);
     return row(
       headingHtml(localText(p, "heading", ctx.locale), ctx, { size: p.size, align: "center", ink: ctx.settings.headingColor }) +
-        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ctx.settings.textColor, "center"), ctx.settings.linkColor) + '<div style="height:12px;line-height:12px">&nbsp;</div>' : "") +
+        (intro ? paragraphs(intro, ctx, bodyStyle(ctx, ctx.settings.textColor, "center", sz(p, "intro", 15)), ctx.settings.linkColor) + '<div style="height:12px;line-height:12px">&nbsp;</div>' : "") +
         drawn.html,
       p,
       ctx,
@@ -941,12 +961,12 @@ const DRAW: Record<string, Drawer> = {
     const company = localText(p, "company", ctx.locale);
     if (company) {
       ctx.text.push(company);
-      lines.push(`<p style="margin:0 0 6px 0;font-family:${font(ctx, "body")};font-size:14px;font-weight:600;color:${color(p.textColor, ctx.settings.textColor)};text-align:${align}">${inline(company, ctx, ink)}</p>`);
+      lines.push(`<p style="margin:0 0 6px 0;font-family:${font(ctx, "body")};font-size:${sz(p, "company", 14)}px;font-weight:600;color:${color(p.textColor, ctx.settings.textColor)};text-align:${align}">${inline(company, ctx, ink)}</p>`);
     }
     const address = localText(p, "address", ctx.locale);
     if (address) {
       ctx.text.push(plain(address, ctx));
-      lines.push(`<p style="margin:0 0 8px 0;${bodyStyle(ctx, ink, align, 12)}">${inline(address, ctx, ink)}</p>`);
+      lines.push(`<p style="margin:0 0 8px 0;${bodyStyle(ctx, ink, align, sz(p, "address", 12))}">${inline(address, ctx, ink)}</p>`);
     }
     const reach = (
       [
@@ -958,7 +978,7 @@ const DRAW: Record<string, Drawer> = {
       .filter(([, v]) => v.trim())
       .map(([icon, v, to]) => {
         ctx.text.push(v.trim());
-        return `<a href="${esc(to(v.trim()))}" style="display:inline-block;margin:0 9px;font-family:${font(ctx, "sans")};font-size:12px;color:${ink};text-decoration:none"><img src="${esc(`${ctx.siteUrl}/email/social/${icon}-${iconTone(ink)}.png`)}" alt="" width="13" height="13" style="display:inline-block;vertical-align:middle;width:13px;height:13px;border:0;margin-${ctx.rtl ? "left" : "right"}:5px;opacity:0.7"><bdi>${esc(v.trim())}</bdi></a>`;
+        return `<a href="${esc(to(v.trim()))}" style="display:inline-block;margin:0 9px;font-family:${font(ctx, "sans")};font-size:${sz(p, icon, 12)}px;color:${ink};text-decoration:none"><img src="${esc(`${ctx.siteUrl}/email/social/${icon}-${iconTone(ink)}.png`)}" alt="" width="13" height="13" style="display:inline-block;vertical-align:middle;width:13px;height:13px;border:0;margin-${ctx.rtl ? "left" : "right"}:5px;opacity:0.7"><bdi>${esc(v.trim())}</bdi></a>`;
       });
     if (reach.length) lines.push(`<p style="margin:0 0 8px 0;text-align:${align}">${reach.join("")}</p>`);
     const links = items(p, "links")
@@ -967,14 +987,14 @@ const DRAW: Record<string, Drawer> = {
         const to = href(l.url, ctx);
         if (!label || !to) return "";
         ctx.text.push(`${plain(label, ctx)}: ${to}`);
-        return `<a href="${esc(to)}" style="display:inline-block;margin:0 9px;font-family:${font(ctx, "sans")};font-size:12px;color:${ink};text-decoration:underline">${inline(label, ctx, ink)}</a>`;
+        return `<a href="${esc(to)}" style="display:inline-block;margin:0 9px;font-family:${font(ctx, "sans")};font-size:${sz(l, "label", 12)}px;color:${ink};text-decoration:underline">${inline(label, ctx, ink)}</a>`;
       })
       .filter(Boolean);
     if (links.length) lines.push(`<p style="margin:0 0 8px 0;text-align:${align}">${links.join("")}</p>`);
     const legal = localText(p, "legal", ctx.locale);
     if (legal) {
       ctx.text.push(plain(legal, ctx));
-      lines.push(`<p style="margin:0;${bodyStyle(ctx, ink, align, 11)}">${inline(legal, ctx, ink)}</p>`);
+      lines.push(`<p style="margin:0;${bodyStyle(ctx, ink, align, sz(p, "legal", 11))}">${inline(legal, ctx, ink)}</p>`);
     }
     return lines.length ? row(lines.join(""), p, ctx) : "";
   },
@@ -1063,20 +1083,22 @@ function heroCorners(p: Props, ctx: Ctx): string {
 }
 
 /** A line in spaced capitals — a hero's second headline in that style. Arabic is never spaced or capitalised. */
-function capsLine(text: string, ctx: Ctx, align: string, ink: string): string {
+function capsLine(p: Props, ctx: Ctx, align: string, ink: string): string {
+  const text = localText(p, "subheading", ctx.locale);
   if (!text) return "";
   ctx.text.push(text);
-  if (ctx.rtl) return `<p style="margin:0 0 14px 0;font-family:${arabic(ctx).heading};font-size:18px;line-height:1.4;font-weight:${arabic(ctx).headingWeight};color:${ink};text-align:${align}">${inline(text, ctx, ink)}</p>`;
-  return `<p style="margin:0 0 14px 0;font-family:${FONTS.serif};font-size:20px;line-height:1.3;letter-spacing:0.06em;text-transform:uppercase;color:${ink};text-align:${align}">${inline(text, ctx, ink)}</p>`;
+  if (ctx.rtl) return `<p style="margin:0 0 14px 0;font-family:${arabic(ctx).heading};font-size:${sz(p, "subheading", 18)}px;line-height:1.4;font-weight:${arabic(ctx).headingWeight};color:${ink};text-align:${align}">${inline(text, ctx, ink)}</p>`;
+  return `<p style="margin:0 0 14px 0;font-family:${FONTS.serif};font-size:${sz(p, "subheading", 20)}px;line-height:1.3;letter-spacing:0.06em;text-transform:uppercase;color:${ink};text-align:${align}">${inline(text, ctx, ink)}</p>`;
 }
 
 /** A short line in an outlined pill — a hero's tag. */
-function pill(text: string, ctx: Ctx, align: string, ink: string): string {
+function pill(p: Props, ctx: Ctx, align: string, ink: string): string {
+  const text = localText(p, "tag", ctx.locale);
   if (!text) return "";
   ctx.text.push(text);
   const type = ctx.rtl
-    ? `font-family:${arabic(ctx).body};font-size:13px;font-weight:600`
-    : `font-family:${FONTS.sans};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase`;
+    ? `font-family:${arabic(ctx).body};font-size:${sz(p, "tag", 13)}px;font-weight:600`
+    : `font-family:${FONTS.sans};font-size:${sz(p, "tag", 11)}px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase`;
   return `<p style="margin:4px 0 0 0;text-align:${align}"><span style="display:inline-block;padding:5px 16px;border:1px solid ${ink};border-radius:999px;${type};line-height:1.3;color:${ink}">${inline(text, ctx, ink)}</span></p>`;
 }
 

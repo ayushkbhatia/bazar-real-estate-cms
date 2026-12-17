@@ -20,6 +20,8 @@ export function PropertyTypeFilter() {
     const params = new URLSearchParams(sp.toString());
     if (next) params.set("type", next);
     else params.delete("type");
+    // A narrower list starts at its first page.
+    params.delete("page");
     const query = params.toString();
     startTransition(() => {
       router.push(query ? `?${query}` : "?");

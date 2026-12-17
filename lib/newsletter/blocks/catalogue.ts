@@ -97,7 +97,7 @@ export const SOCIAL_NETWORKS = [
 
 // ── The blocks ───────────────────────────────────────────────────
 
-export const BLOCKS: BlockDef[] = [
+const DEFINITIONS: BlockDef[] = [
   {
     type: "hero",
     label: "Hero with background image",
@@ -922,6 +922,31 @@ export const BLOCKS: BlockDef[] = [
     defaults: { height: 32, background: "" },
   },
 ];
+
+/**
+ * Which texts another control already sizes: the block's "Heading size", a
+ * paragraph's "Text size", a price's or the numbers' "Figure size". An image
+ * description is never seen. Every other text carries its own size.
+ */
+function unsized(type: string, hasSize: boolean, key: string, inItem: boolean): boolean {
+  if (key === "alt") return true;
+  if (!hasSize) return false;
+  if (inItem) return type === "stats" && key === "value";
+  if (type === "text") return key === "text";
+  if (type === "price") return key === "value";
+  return type !== "stats" && key === "heading";
+}
+
+function markSizable<F extends FieldDef>(f: F, type: string, hasSize: boolean, inItem = false): F {
+  if (f.kind === "items") return { ...f, fields: f.fields.map((sub) => markSizable(sub, type, hasSize, true)) };
+  if (f.kind !== "text" && f.kind !== "textarea") return f;
+  return { ...f, sizable: !unsized(type, hasSize, f.key, inItem) };
+}
+
+export const BLOCKS: BlockDef[] = DEFINITIONS.map((def) => {
+  const hasSize = def.fields.some((f) => f.key === "size");
+  return { ...def, fields: def.fields.map((f) => markSizable(f, def.type, hasSize)) };
+});
 
 const BY_TYPE = new Map(BLOCKS.map((b) => [b.type, b]));
 

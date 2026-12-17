@@ -133,6 +133,11 @@ function cleanField(f: FieldDef, raw: Props, defaults: Props, out: Props): void 
     const ar = cleanScalar(f, raw[`${f.key}_ar`], "");
     if (ar) out[`${f.key}_ar`] = ar;
   }
+  // One size for both editions; medium is the absence of one.
+  if ((f.kind === "text" || f.kind === "textarea") && f.sizable) {
+    const size = raw[`${f.key}_size`];
+    if (size === "s" || size === "l") out[`${f.key}_size`] = size;
+  }
 }
 
 /** A block's props from loose input, over the block's defaults. */

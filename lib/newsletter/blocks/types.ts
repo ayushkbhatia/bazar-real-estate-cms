@@ -60,9 +60,14 @@ export type Design = { version: 1; settings: DesignSettings; blocks: Block[] };
 
 type Base = { key: string; label: string; help?: string };
 
+/** A text field's own size, stored beside it as `<key>_size`. Absent is medium. */
+export const TEXT_SIZES = ["s", "m", "l"] as const;
+export type TextSize = (typeof TEXT_SIZES)[number];
+
+
 export type ScalarFieldDef =
-  | (Base & { kind: "text"; placeholder?: string; max?: number; translatable?: boolean })
-  | (Base & { kind: "textarea"; placeholder?: string; max?: number; translatable?: boolean })
+  | (Base & { kind: "text"; placeholder?: string; max?: number; translatable?: boolean; sizable?: boolean })
+  | (Base & { kind: "textarea"; placeholder?: string; max?: number; translatable?: boolean; sizable?: boolean })
   | (Base & { kind: "url"; placeholder?: string })
   | (Base & { kind: "color"; allowBlank?: boolean })
   | (Base & { kind: "image" })
