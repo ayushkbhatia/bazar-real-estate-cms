@@ -1,106 +1,114 @@
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+"use client";
 
 /**
- * Sprint 7b (backfilled): numbered pagination for the admin properties
- * table. Mirrors the public-side pagination component but renders into
- * the admin shell.
+ * Page numbers and "listings per page" under and over the admin properties
+ * table. Client-side so its links carry the ticked rows, which the table
+ * writes to the address bar without a server render.
  */
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTransition } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ALL_PER_PAGE,
+  PAGE_SIZES,
+  listHref,
+  parsePageSize,
+  type PageSize,
+} from "./_page-size";
+
+const BOX =
+  "inline-flex items-center justify-center h-8 min-w-8 px-2 rounded text-[12px]";
+const IDLE = `${BOX} border border-bz-border bg-bz-bg text-bz-ink-2 hover:border-bz-border-strong`;
+
 export function AdminPropertiesPagination({
   page,
   total,
   pageSize,
-  searchParams,
+  label,
 }: {
   page: number;
   total: number;
-  pageSize: number;
-  searchParams: Record<string, string | string[] | undefined>;
+  pageSize: PageSize;
+  /** Names the landmark — there is one above the table and one below. */
+  label: string;
 }) {
-  const last = Math.max(1, Math.ceil(total / pageSize));
-  if (last <= 1) return null;
+  const router = useRouter();
+  const search = useSearchParams().toString();
+  const [pending, startTransition] = useTransition();
 
-  function hrefFor(p: number): string {
-    const base = new URLSearchParams();
-    for (const [k, v] of Object.entries(searchParams)) {
-      if (k === "page") continue;
-      if (Array.isArray(v)) v.forEach((x) => base.append(k, x));
-      else if (typeof v === "string" && v !== "") base.set(k, v);
-    }
-    if (p > 1) base.set("page", String(p));
-    const qs = base.toString();
-    return qs ? `?${qs}` : "";
-  }
-
-  const pages = pageRange(page, last);
+  const size = pageSize === ALL_PER_PAGE ? Math.max(total, 1) : pageSize;
+  const last = Math.max(1, Math.ceil(total / size));
+  const from = total === 0 ? 0 : (page - 1) * size + 1;
+  const to = Math.min(page * size, total);
 
   return (
-    <nav
-      role="navigation"
-      aria-label="Properties pagination"
-      className="flex items-center justify-end gap-1 mt-4"
-    >
-      <span className="mono text-[11px] text-bz-muted me-2">
-        Page {page} of {last} · {total.toLocaleString()} total
-      </span>
-      {page > 1 ? (
-        <Link
-          href={hrefFor(page - 1)}
-          className="inline-flex items-center justify-center h-8 w-8 rounded border border-bz-border bg-bz-bg text-bz-ink-2 hover:border-bz-border-strong"
-          aria-label="Previous page"
-        >
-          <ChevronLeft size={12} strokeWidth={1.7} />
-        </Link>
-      ) : null}
-      {pages.map((p, i) =>
-        p === "ellipsis" ? (
-          <span
-            key={`e${i}`}
-            className="inline-flex items-center justify-center h-8 w-5 text-[12px] text-bz-muted"
+    <nav aria-label={label} className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-center gap-3 flex-wrap">
+        <label className="inline-flex items-center gap-1.5 text-[11.5px] text-bz-muted">
+          Per page
+          <select
+            value={String(pageSize)}
+            disabled={pending}
+            onChange={(e) => {
+              const per = parsePageSize(e.target.value);
+              startTransition(() => router.push(listHref(search, { per })));
+            }}
+            className="h-8 px-2.5 rounded border border-bz-border bg-bz-bg text-[13px] text-bz-ink outline-none focus:border-bz-accent"
           >
-            …
-          </span>
-        ) : (
-          <Link
-            key={p}
-            href={hrefFor(p)}
-            aria-current={p === page ? "page" : undefined}
-            className={
-              p === page
-                ? "inline-flex items-center justify-center h-8 min-w-8 px-2 rounded bg-bz-navy text-bz-bg text-[12px] font-medium"
-                : "inline-flex items-center justify-center h-8 min-w-8 px-2 rounded border border-bz-border bg-bz-bg text-bz-ink-2 text-[12px] hover:border-bz-border-strong"
-            }
-          >
-            {p}
-          </Link>
-        ),
-      )}
-      {page < last ? (
-        <Link
-          href={hrefFor(page + 1)}
-          className="inline-flex items-center justify-center h-8 w-8 rounded border border-bz-border bg-bz-bg text-bz-ink-2 hover:border-bz-border-strong"
-          aria-label="Next page"
-        >
-          <ChevronRight size={12} strokeWidth={1.7} />
-        </Link>
+            {PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+            <option value={ALL_PER_PAGE}>All</option>
+          </select>
+        </label>
+        <span className="mono text-[11px] text-bz-muted">
+          Showing {from.toLocaleString()}–{to.toLocaleString()} of {total.toLocaleString()}
+        </span>
+      </div>
+
+      {last > 1 ? (
+        <div className="flex items-center gap-1">
+          {page > 1 ? (
+            <Link href={listHref(search, { page: page - 1 })} className={IDLE} aria-label="Previous page">
+              <ChevronLeft size={12} strokeWidth={1.7} />
+            </Link>
+          ) : null}
+          {pageRange(page, last).map((p, i) =>
+            p === "ellipsis" ? (
+              <span key={`e${i}`} className="inline-flex justify-center w-5 text-[12px] text-bz-muted">
+                …
+              </span>
+            ) : (
+              <Link
+                key={p}
+                href={listHref(search, { page: p })}
+                aria-current={p === page ? "page" : undefined}
+                className={p === page ? `${BOX} bg-bz-navy text-bz-bg font-medium` : IDLE}
+              >
+                {p}
+              </Link>
+            ),
+          )}
+          {page < last ? (
+            <Link href={listHref(search, { page: page + 1 })} className={IDLE} aria-label="Next page">
+              <ChevronRight size={12} strokeWidth={1.7} />
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </nav>
   );
 }
 
 function pageRange(current: number, last: number): (number | "ellipsis")[] {
-  const set = new Set<number>([1, last, current]);
-  for (const d of [1]) {
-    if (current - d > 1) set.add(current - d);
-    if (current + d < last) set.add(current + d);
-  }
-  const sorted = Array.from(set).sort((a, b) => a - b);
-  const out: (number | "ellipsis")[] = [];
-  for (let i = 0; i < sorted.length; i++) {
-    out.push(sorted[i]);
-    if (i < sorted.length - 1 && sorted[i + 1] - sorted[i] > 1) {
-      out.push("ellipsis");
-    }
-  }
-  return out;
+  const sorted = [...new Set([1, current - 1, current, current + 1, last])]
+    .filter((p) => p >= 1 && p <= last)
+    .sort((a, b) => a - b);
+  return sorted.flatMap((p, i) =>
+    i > 0 && p - sorted[i - 1]! > 1 ? ["ellipsis" as const, p] : [p],
+  );
 }

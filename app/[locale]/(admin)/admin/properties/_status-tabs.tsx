@@ -22,11 +22,14 @@ export function StatusTabs({
   active,
   counts,
   type,
+  per,
 }: {
   active: Status | "all";
   counts: Record<Status | "all", number>;
   /** The Type filter, kept across tabs: switching status doesn't drop it. */
   type?: string;
+  /** The chosen page size, kept across tabs like the type. */
+  per?: string;
 }) {
   return (
     <nav
@@ -39,6 +42,7 @@ export function StatusTabs({
         const query = new URLSearchParams();
         if (tab.value !== "all") query.set("status", tab.value);
         if (type) query.set("type", type);
+        if (per) query.set("per", per);
         const href = query.size
           ? `/admin/properties?${query.toString()}`
           : "/admin/properties";

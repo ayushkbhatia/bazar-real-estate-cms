@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useId, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -404,6 +404,7 @@ function FieldList({ fields, props, onChange, ...ctx }: FieldContext & { fields:
 }
 
 function ScalarField({ field: f, props, onChange, lang, locked, media, onMediaUploaded }: FieldContext & { field: ScalarFieldDef; props: Props; onChange: (p: Props) => void }) {
+  const id = useId();
   const translatable = isTranslatable(f);
   const key = lang === "ar" && translatable ? `${f.key}_ar` : f.key;
   const value = props[key];
@@ -422,13 +423,27 @@ function ScalarField({ field: f, props, onChange, lang, locked, media, onMediaUp
         placeholder: lang === "ar" ? "" : f.placeholder,
         className: INPUT,
       };
+      // The size is one setting for both editions, so it is set with the English.
+      // It sits outside the <label>: a button inside one takes its clicks.
       return (
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>{f.label}</span>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-end justify-between gap-2">
+            <label htmlFor={id} className={LABEL}>
+              {f.label}
+            </label>
+            {f.sizable && lang === "en" ? (
+              <SizePicker
+                label={f.label}
+                value={props[`${f.key}_size`]}
+                locked={locked}
+                onChange={(size) => onChange({ ...props, [`${f.key}_size`]: size })}
+              />
+            ) : null}
+          </div>
           {f.kind === "text" ? (
-            <input {...common} onChange={(e) => set(e.target.value)} />
+            <input {...common} id={id} onChange={(e) => set(e.target.value)} />
           ) : (
-            <textarea {...common} rows={3} onChange={(e) => set(e.target.value)} />
+            <textarea {...common} id={id} rows={3} onChange={(e) => set(e.target.value)} />
           )}
           {lang === "ar" ? (
             <span className="text-[11px] text-bz-muted" dir="ltr">
@@ -437,7 +452,7 @@ function ScalarField({ field: f, props, onChange, lang, locked, media, onMediaUp
           ) : f.help ? (
             <span className="text-[11px] text-bz-muted">{f.help}</span>
           ) : null}
-        </label>
+        </div>
       );
     }
     case "url": {
@@ -518,6 +533,38 @@ function ScalarField({ field: f, props, onChange, lang, locked, media, onMediaUp
         </label>
       );
   }
+}
+
+const SIZE_CHOICES = [
+  ["s", "S", "Small"],
+  ["m", "M", "Medium"],
+  ["l", "L", "Large"],
+] as const;
+
+/** Small / medium / large for one text. Medium is stored as nothing. */
+function SizePicker({ label, value, locked, onChange }: { label: string; value: unknown; locked: boolean; onChange: (size: string) => void }) {
+  const current = value === "s" || value === "l" ? value : "m";
+  return (
+    <div role="group" aria-label={`${label}: text size`} className="flex shrink-0 gap-0.5 rounded bg-bz-surface-2 p-0.5">
+      {SIZE_CHOICES.map(([size, short, name]) => (
+        <button
+          key={size}
+          type="button"
+          title={`${name} text`}
+          aria-label={`${label}: ${name.toLowerCase()} text`}
+          aria-pressed={current === size}
+          disabled={locked}
+          onClick={() => onChange(size === "m" ? "" : size)}
+          className={cn(
+            "h-5 min-w-6 rounded-sm px-1 text-[10.5px] font-medium disabled:opacity-50",
+            current === size ? "bg-bz-navy text-bz-bg" : "text-bz-ink-2 hover:text-bz-ink",
+          )}
+        >
+          {short}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function ColorInput({ label, value, allowBlank, locked, onChange }: { label: string; value: string; allowBlank: boolean; locked: boolean; onChange: (v: string) => void }) {
