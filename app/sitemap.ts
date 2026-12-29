@@ -13,6 +13,7 @@ import { listArticleCategories } from "@/lib/queries/article-categories";
 import { categoryToUrlSlug } from "@/lib/schemas/article";
 import { readFailed } from "@/lib/queries/read-failure";
 import { SITEMAP_ID } from "@/lib/sitemap-path";
+import { isArchivedGuidePath } from "@/lib/archived-guides";
 
 const STATIC_ROUTES: {
   path: string;
@@ -43,7 +44,8 @@ const STATIC_ROUTES: {
   // Guides. This tree is the site's long-tail surface — "how to rent out a
   // property in Abu Dhabi", "golden visa property", "tax residency" — twelve
   // hand-written pages that were indexable, linked from the nav, and
-  // advertised nowhere.
+  // advertised nowhere. Archived ones (lib/archived-guides.ts) are filtered out
+  // below.
   { path: "/guides", changeFrequency: "weekly", priority: 0.7 },
   { path: "/guides/for-landlords", changeFrequency: "monthly", priority: 0.6 },
   { path: "/guides/for-tenants", changeFrequency: "monthly", priority: 0.6 },
@@ -229,7 +231,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 async function englishEntries(base: string): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map((r) => ({
+  const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.filter(
+    (r) => !isArchivedGuidePath(r.path),
+  ).map((r) => ({
     url: `${base}${r.path}`,
     lastModified: now,
     changeFrequency: r.changeFrequency,

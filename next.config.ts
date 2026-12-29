@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { LEGACY_WORDPRESS_REDIRECTS } from "./lib/legacy-redirects";
+import { ARCHIVED_GUIDE_REDIRECTS } from "./lib/archived-guides";
 import { withLocaleRedirects } from "./lib/i18n/locale-redirects";
 import { SITEMAP_BUILD_PATH } from "./lib/sitemap-path";
 
@@ -216,6 +217,8 @@ const nextConfig: NextConfig = {
         destination: "/areas/:slug*",
         permanent: true,
       },
+      // Guides taken off the site: lib/archived-guides.ts.
+      ...ARCHIVED_GUIDE_REDIRECTS,
       /*
        * The WordPress site this one replaced. Last, so nothing above can be
        * shadowed by a catch-all in there, and in its own module because it is

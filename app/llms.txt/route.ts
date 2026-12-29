@@ -1,3 +1,4 @@
+import { isArchivedGuidePath } from "@/lib/archived-guides";
 import { env } from "@/lib/env";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createSupabasePublicClient } from "@/lib/supabase/public";
@@ -75,7 +76,7 @@ export async function GET() {
     "> Boutique real-estate advisory in Abu Dhabi, UAE: sales, leasing, off-plan, property management and mortgage advice. Every page below ends with an FAQ, also published as FAQPage structured data. Each page has an Arabic version under /ar.",
     "",
     "## Guides",
-    ...GUIDES.map(line),
+    ...GUIDES.filter(([path]) => !isArchivedGuidePath(path)).map(line),
     "",
     "## Buying, renting and tools",
     ...LANDINGS.map(line),
