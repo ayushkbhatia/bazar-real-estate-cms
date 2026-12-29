@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revalidateLocalised } from "@/lib/i18n/revalidate";
+import { revalidateLocalised, revalidateSitemap } from "@/lib/i18n/revalidate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import {
@@ -22,6 +22,7 @@ async function revalidateArticlePaths(slug: string | null, prevSlug?: string | n
   revalidateLocalised("/insights");
   if (slug) revalidateLocalised(`/insights/${slug}`);
   if (prevSlug && prevSlug !== slug) revalidateLocalised(`/insights/${prevSlug}`);
+  revalidateSitemap();
 }
 
 export type SaveArticleResult =

@@ -84,6 +84,8 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
+import { revalidatePath } from "next/cache";
+import { SITEMAP_BUILD_PATH } from "@/lib/sitemap-path";
 import {
   deleteArticlePermanently,
   restoreArticle,
@@ -102,6 +104,14 @@ const POST: Article = {
 beforeEach(() => {
   db.articles = [{ ...POST }];
   roleSpy.mockReset().mockResolvedValue({});
+  vi.mocked(revalidatePath).mockClear();
+});
+
+describe("sitemap", () => {
+  it("is rebuilt when a post leaves the site", async () => {
+    await setArticleArchived("a-1", true);
+    expect(revalidatePath).toHaveBeenCalledWith(SITEMAP_BUILD_PATH);
+  });
 });
 
 describe("trash", () => {

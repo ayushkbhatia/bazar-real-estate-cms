@@ -25,7 +25,7 @@ const REPO_ROOT = path.join(__dirname, "..", "..");
  * they legitimately call `revalidatePath` directly. Listing them here rather
  * than pattern-matching keeps "deliberately raw" distinguishable from "forgot".
  */
-const ROOT_METADATA_PATHS = ["/sitemap.xml", "/robots.txt", "/opengraph-image"];
+const ROOT_METADATA_PATHS = ["/robots.txt", "/opengraph-image"];
 
 /** The helper's own module is where the raw call is supposed to live. */
 const HELPER = "lib/i18n/revalidate.ts";

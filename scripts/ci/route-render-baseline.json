@@ -238,7 +238,7 @@
     "/sitemap": {
       "revalidate": false
     },
-    "/sitemap.xml": {
+    "/sitemap/[__metadata_id__]": {
       "revalidate": 3600
     },
     "/tools/mortgage": {

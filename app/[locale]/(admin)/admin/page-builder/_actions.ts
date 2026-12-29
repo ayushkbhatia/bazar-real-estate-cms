@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revalidateLocalised } from "@/lib/i18n/revalidate";
+import { revalidateLocalised, revalidateSitemap } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -391,7 +391,7 @@ export async function publishLandingPage(id: string): Promise<LandingResult> {
   });
 
   revalidatePath(`/admin/page-builder/${id}`);
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   await revalidateLanding(row.slug);
   return { status: "ok", message: "Published.", slug: row.slug };
 }
@@ -418,7 +418,7 @@ export async function unpublishLandingPage(id: string): Promise<LandingResult> {
   });
 
   revalidatePath(`/admin/page-builder/${id}`);
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   await revalidateLanding(data.slug);
   return { status: "ok", message: "Unpublished — the page now 404s." };
 }
@@ -503,7 +503,7 @@ export async function deleteLandingPage(id: string): Promise<LandingResult> {
     target_id: id,
     before: { slug: data.slug },
   });
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   await revalidateLanding(data.slug);
   return { status: "ok", message: "Deleted." };
 }
