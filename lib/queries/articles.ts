@@ -305,6 +305,9 @@ export async function listAllArticlesForAdmin(opts: {
       : base.is("deleted_at", null)
   )
     .order("updated_at", { ascending: false })
+    // `id` breaks ties: articles imported or edited together share a
+    // timestamp, and paging would otherwise repeat some and skip others.
+    .order("id", { ascending: true })
     .range(opts.offset ?? 0, (opts.offset ?? 0) + (opts.limit ?? 100) - 1);
   if (error) {
     console.error("[listAllArticlesForAdmin]", error);
