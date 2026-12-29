@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { LEGACY_WORDPRESS_REDIRECTS } from "./lib/legacy-redirects";
 import { withLocaleRedirects } from "./lib/i18n/locale-redirects";
+import { SITEMAP_BUILD_PATH } from "./lib/sitemap-path";
 
 // Messages only — routing stays in proxy.ts, which was measured to serve the
 // prerendered artifact rather than bypass ISR. See lib/i18n/request.ts.
@@ -128,6 +129,8 @@ const nextConfig: NextConfig = {
   // and rewrite the .xml-suffixed URLs onto them.
   async rewrites() {
     return [
+      // Built elsewhere so Vercel refreshes it: see lib/sitemap-path.ts.
+      { source: "/sitemap.xml", destination: SITEMAP_BUILD_PATH },
       {
         source: "/api/feeds/property-finder.xml",
         destination: "/api/feeds/property-finder",

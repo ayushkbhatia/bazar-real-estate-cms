@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revalidateLocalised } from "@/lib/i18n/revalidate";
+import { revalidateLocalised, revalidateSitemap } from "@/lib/i18n/revalidate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import {
@@ -165,7 +165,7 @@ function revalidateDeveloper(slug: string, previousSlug?: string | null) {
   revalidateLocalised(`/developers/${slug}`);
   if (previousSlug && previousSlug !== slug)
     revalidateLocalised(`/developers/${previousSlug}`);
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   revalidatePath("/admin/pages/sub/developer");
 }
 

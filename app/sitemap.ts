@@ -11,6 +11,8 @@ import { listAgents } from "@/lib/queries/agents";
 import { listPublishedPageSlugs } from "@/lib/queries/pages";
 import { listArticleCategories } from "@/lib/queries/article-categories";
 import { categoryToUrlSlug } from "@/lib/schemas/article";
+import { readFailed } from "@/lib/queries/read-failure";
+import { SITEMAP_ID } from "@/lib/sitemap-path";
 
 const STATIC_ROUTES: {
   path: string;
@@ -187,6 +189,14 @@ const STATIC_ROUTES: {
  */
 export const revalidate = 3600;
 
+/**
+ * One sitemap, given an id only so that it is built at `/sitemap/all.xml`.
+ * `/sitemap.xml` is rewritten to it; `lib/sitemap-path.ts` says why.
+ */
+export function generateSitemaps() {
+  return [{ id: SITEMAP_ID }];
+}
+
 function siteUrl(): string {
   return (env.NEXT_PUBLIC_SITE_URL ?? "https://www.bazarrealestate.ae").replace(
     /\/+$/,
@@ -336,100 +346,95 @@ async function englishEntries(base: string): Promise<MetadataRoute.Sitemap> {
     ];
   }
 
-  try {
-    const supabase = createSupabasePublicClient();
-    // Developments and articles were missing from the sitemap entirely — not
-    // stale, absent. Every off-plan project page and every published article
-    // was indexable, linked from the site's own navigation, and advertised
-    // nowhere. They are queried directly rather than through the list helpers
-    // because those reshape rows and attach labels the sitemap has no use for.
-    const [properties, developments, articles, landings] = await Promise.all([
-      supabase
-        .from("properties")
-        .select("slug, reference, updated_at, status")
-        .eq("status", "published")
-        .is("deleted_at", null)
-        .limit(5000),
-      supabase
-        .from("developments")
-        .select("slug, updated_at")
-        .not("published_at", "is", null)
-        .limit(1000),
-      supabase
-        .from("articles")
-        .select("slug, updated_at")
-        .eq("status", "published")
-        .is("deleted_at", null)
-        .limit(2000),
-      // Campaign landing pages. `noindex` is the editor's explicit "keep this
-      // out of search" — usually set on a paid-advert page so it doesn't
-      // compete with the canonical route — so it filters here too.
-      supabase
-        .from("landing_pages")
-        .select("slug, updated_at")
-        .eq("status", "published")
-        .eq("noindex", false)
-        .is("deleted_at", null)
-        .limit(500),
-    ]);
+  const supabase = createSupabasePublicClient();
+  // Developments and articles were missing from the sitemap entirely — not
+  // stale, absent. Every off-plan project page and every published article
+  // was indexable, linked from the site's own navigation, and advertised
+  // nowhere. They are queried directly rather than through the list helpers
+  // because those reshape rows and attach labels the sitemap has no use for.
+  const [properties, developments, articles, landings] = await Promise.all([
+    supabase
+      .from("properties")
+      .select("slug, reference, updated_at, status")
+      .eq("status", "published")
+      .is("deleted_at", null)
+      .limit(5000),
+    supabase
+      .from("developments")
+      .select("slug, updated_at")
+      .not("published_at", "is", null)
+      .limit(1000),
+    supabase
+      .from("articles")
+      .select("slug, updated_at")
+      .eq("status", "published")
+      .is("deleted_at", null)
+      .limit(2000),
+    // Campaign landing pages. `noindex` is the editor's explicit "keep this
+    // out of search" — usually set on a paid-advert page so it doesn't
+    // compete with the canonical route — so it filters here too.
+    supabase
+      .from("landing_pages")
+      .select("slug, updated_at")
+      .eq("status", "published")
+      .eq("noindex", false)
+      .is("deleted_at", null)
+      .limit(500),
+  ]);
 
-    const propertyEntries: MetadataRoute.Sitemap = (properties.data ?? []).map(
-      (p) => ({
-        url: `${base}${propertyUrl(p)}`,
-        lastModified: p.updated_at ? new Date(p.updated_at) : now,
-        changeFrequency: "weekly" as const,
-        priority: 0.8,
-      }),
-    );
+  // Throw rather than publish a sitemap with no listings or articles in it.
+  // Supabase reports a failed read in `error` instead of throwing, and this
+  // answer is cached for an hour; a throw keeps the last good copy instead.
+  for (const { error } of [properties, developments, articles, landings]) {
+    if (error) readFailed("sitemap", error);
+  }
 
-    const developmentEntries: MetadataRoute.Sitemap = (
-      developments.data ?? []
-    ).map((d) => ({
-      url: `${base}${developmentUrl(d)}`,
-      lastModified: d.updated_at ? new Date(d.updated_at) : now,
+  const propertyEntries: MetadataRoute.Sitemap = (properties.data ?? []).map(
+    (p) => ({
+      url: `${base}${propertyUrl(p)}`,
+      lastModified: p.updated_at ? new Date(p.updated_at) : now,
       changeFrequency: "weekly" as const,
       priority: 0.8,
-    }));
+    }),
+  );
 
-    const articleEntries: MetadataRoute.Sitemap = (articles.data ?? []).map(
-      (a) => ({
-        url: `${base}/insights/${a.slug}`,
-        lastModified: a.updated_at ? new Date(a.updated_at) : now,
-        changeFrequency: "monthly" as const,
-        priority: 0.6,
-      }),
-    );
+  const developmentEntries: MetadataRoute.Sitemap = (
+    developments.data ?? []
+  ).map((d) => ({
+    url: `${base}${developmentUrl(d)}`,
+    lastModified: d.updated_at ? new Date(d.updated_at) : now,
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }));
 
-    const landingEntries: MetadataRoute.Sitemap = (landings.data ?? []).map(
-      (l) => ({
-        url: `${base}/lp/${l.slug}`,
-        lastModified: l.updated_at ? new Date(l.updated_at) : now,
-        changeFrequency: "monthly" as const,
-        priority: 0.5,
-      }),
-    );
+  const articleEntries: MetadataRoute.Sitemap = (articles.data ?? []).map(
+    (a) => ({
+      url: `${base}/insights/${a.slug}`,
+      lastModified: a.updated_at ? new Date(a.updated_at) : now,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    }),
+  );
 
-    return [
-      ...staticEntries,
-      ...categoryEntries,
-      ...areaEntries,
-      ...developerEntries,
-      ...agentEntries,
-      ...cmsPageEntries,
-      ...propertyEntries,
-      ...developmentEntries,
-      ...articleEntries,
-      ...landingEntries,
-    ];
-  } catch (err) {
-    console.error("[sitemap] catalogue fetch failed", err);
-    return [
-      ...staticEntries,
-      ...categoryEntries,
-      ...areaEntries,
-      ...developerEntries,
-      ...agentEntries,
-      ...cmsPageEntries,
-    ];
-  }
+  const landingEntries: MetadataRoute.Sitemap = (landings.data ?? []).map(
+    (l) => ({
+      url: `${base}/lp/${l.slug}`,
+      lastModified: l.updated_at ? new Date(l.updated_at) : now,
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    }),
+  );
+
+  return [
+    ...staticEntries,
+    ...categoryEntries,
+    ...areaEntries,
+    ...developerEntries,
+    ...agentEntries,
+    ...cmsPageEntries,
+    ...propertyEntries,
+    ...developmentEntries,
+    ...articleEntries,
+    ...landingEntries,
+  ];
 }

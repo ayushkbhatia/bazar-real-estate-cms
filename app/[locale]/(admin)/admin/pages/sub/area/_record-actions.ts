@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { revalidateLocalised } from "@/lib/i18n/revalidate";
+import { revalidateLocalised, revalidateSitemap } from "@/lib/i18n/revalidate";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -304,7 +304,7 @@ export async function createArea(raw: {
   // The public guide exists from this moment — clear its path and the
   // sitemap so it's crawlable without waiting for the next ISR window.
   revalidateLocalised(`/areas/${input.slug}`);
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   return {
     status: "ok",
     id: data.id,
@@ -409,7 +409,7 @@ export async function deleteArea(
   revalidatePath("/admin/pages/sub/area");
   revalidateLocalised("/areas");
   revalidateLocalised(`/areas/${record.slug}`);
-  revalidatePath("/sitemap.xml");
+  revalidateSitemap();
   // The delete queued a DELETE for Salesforce's picklists (0172); send it now.
   // Salesforce deactivates the value; its listings keep theirs.
   const inSalesforce = record.kind === "area" || record.kind === "sub_community";

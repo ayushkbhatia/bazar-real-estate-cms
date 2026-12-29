@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { revalidateLocalised } from "@/lib/i18n/revalidate";
+import { revalidateLocalised, revalidateSitemap } from "@/lib/i18n/revalidate";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import { requireRole } from "@/lib/auth";
@@ -31,6 +31,7 @@ function revalidateBlog(slug?: string) {
   revalidatePath("/admin/blog");
   revalidateLocalised("/insights");
   if (slug) revalidateLocalised(`/insights/${slug}`);
+  revalidateSitemap();
 }
 
 /**

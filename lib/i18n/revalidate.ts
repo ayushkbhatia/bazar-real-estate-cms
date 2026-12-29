@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { SITEMAP_BUILD_PATH } from "@/lib/sitemap-path";
 import { LOCALES, revalidateKey } from "./locales";
 
 /**
@@ -25,4 +26,15 @@ export function revalidateLocalised(
   for (const locale of LOCALES) {
     revalidatePath(revalidateKey(path, locale), type);
   }
+}
+
+/**
+ * Rebuild the sitemap, for an action that adds or removes a public URL.
+ *
+ * Not `revalidatePath("/sitemap.xml")`: that address is a rewrite, and
+ * revalidating a rewrite's source names a cache key that does not exist. See
+ * `lib/sitemap-path.ts`.
+ */
+export function revalidateSitemap(): void {
+  revalidatePath(SITEMAP_BUILD_PATH);
 }
