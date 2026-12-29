@@ -27,6 +27,7 @@
  * column as every other registry, no migration, and the reserved `subpage/`
  * prefix keeps the rows out of `/pages/[slug]` and the Pages list.
  */
+import { isArchivedGuidePath } from "@/lib/archived-guides";
 import { eyebrow, faqList, heading, text } from "./fields";
 import type { FieldDef, MasterPageDef, MasterPageKey, SectionDef } from "./types";
 
@@ -102,6 +103,14 @@ export const PAGE_FAQS: PageFaqDef[] = [
     publicPath: `/tools/${slug}`,
   })),
 ];
+
+/**
+ * The entries the CMS lists. An archived guide's FAQ stays in the registry,
+ * because its page is still built, but nobody can reach that page to read it.
+ */
+export const LISTED_PAGE_FAQS: PageFaqDef[] = PAGE_FAQS.filter(
+  (f) => !isArchivedGuidePath(f.publicPath),
+);
 
 export const PAGE_FAQ_GROUP_LABELS: Record<PageFaqGroup, string> = {
   guides: "Guides",

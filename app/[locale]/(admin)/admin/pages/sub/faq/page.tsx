@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { CmsShell } from "@/components/brand/cms-shell";
 import {
-  PAGE_FAQS,
+  LISTED_PAGE_FAQS,
   PAGE_FAQ_GROUP_LABELS,
   developerPageFaq,
   type PageFaqDef,
@@ -31,7 +31,7 @@ async function developerEntries(): Promise<PageFaqDef[]> {
 }
 
 export default async function PageFaqIndex() {
-  const all = [...PAGE_FAQS, ...(await developerEntries())];
+  const all = [...LISTED_PAGE_FAQS, ...(await developerEntries())];
   const entries = await Promise.all(
     all.map(async (entry) => {
       // English, so the index reads the same whatever the public site serves.

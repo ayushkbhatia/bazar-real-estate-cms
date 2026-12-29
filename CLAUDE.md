@@ -163,6 +163,10 @@ lib/
                            #   by the LEAD's locale at send time, RTL shell and
                            #   panels included; English is the floor when a
                            #   twin is unwritten. See docs/CONTENT_ASSETS.md.
+  archived-guides.ts       # Guides taken off the site, each with the article or
+                           #   category its old address redirects to. Guides are
+                           #   code pages with no draft status, so this list is
+                           #   the switch: remove a line to bring one back.
   enquiries/               # Reading a lead back for the desk: which form and
                            #   page it came from (origin.ts — `enquiries.form_key`
                            #   or the submission log's, and `source_path`), its

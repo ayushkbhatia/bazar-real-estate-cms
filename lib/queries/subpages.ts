@@ -20,7 +20,7 @@ import {
 } from "@/lib/master-pages/subpages";
 import { LIBRARY_SECTIONS } from "@/lib/master-pages/library";
 import { SEARCH_HEADERS } from "@/lib/master-pages/search-headers";
-import { PAGE_FAQS } from "@/lib/master-pages/page-faqs";
+import { LISTED_PAGE_FAQS } from "@/lib/master-pages/page-faqs";
 
 export type SubPageContent = {
   sections: ResolvedSection[];
@@ -312,7 +312,7 @@ export async function countSubPagesByKind(): Promise<
   // database.
   const sections = LIBRARY_SECTIONS.length;
   const search = SEARCH_HEADERS.length;
-  const faq = PAGE_FAQS.length;
+  const faq = LISTED_PAGE_FAQS.length;
   if (!isSupabaseConfigured) return { section: sections, search, faq };
   // Staff session, so the development count includes drafts — the list it
   // links to shows them. Admin-only callers.

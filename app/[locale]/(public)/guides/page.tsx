@@ -6,6 +6,7 @@ import { asLocale } from "@/lib/i18n/locales";
 import { ArrowRight } from "lucide-react";
 import { Eyebrow } from "@/components/brand/eyebrow";
 import { localeAlternates } from "@/lib/i18n/metadata";
+import { isGuideArchived } from "@/lib/archived-guides";
 
 const METADATA: Metadata = {
   title: "Guides · UAE residency, tax, and KYC for buyers",
@@ -64,7 +65,7 @@ export default async function GuidesIndexPage({
 
       <section className="px-4 md:px-12 py-16">
         <ul className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-[1100px]">
-          {GUIDES.map((slug) => (
+          {GUIDES.filter((slug) => !isGuideArchived(slug)).map((slug) => (
             <li key={slug}>
               <Link
                 href={`/guides/${slug}`}

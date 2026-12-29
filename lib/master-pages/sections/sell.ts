@@ -380,7 +380,7 @@ export const SELL_PAGE: MasterPageDef = {
             enabled: true,
             title: "Renting out your property",
             kicker: "Landlords",
-            href: "/guides/for-landlords",
+            href: "/insights/category/landlord-guides",
           },
           {
             enabled: true,
@@ -392,7 +392,7 @@ export const SELL_PAGE: MasterPageDef = {
             enabled: true,
             title: "What property management covers",
             kicker: "Management",
-            href: "/guides/property-management",
+            href: "/insights/abu-dhabi-landlord-guide-property-management",
           },
         ],
       },
