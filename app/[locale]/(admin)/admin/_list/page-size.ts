@@ -1,8 +1,8 @@
-/** How many listings the admin properties table shows at once (`?per=`). */
+/** How many rows an admin list shows at once (`?per=`), and which page (`?page=`). */
 
 export const PAGE_SIZES = [25, 50, 100, 200] as const;
 export const DEFAULT_PAGE_SIZE = 100;
-/** `?per=all`: every listing on one page. */
+/** `?per=all`: every row on one page. */
 export const ALL_PER_PAGE = "all";
 
 export type PageSize = number | typeof ALL_PER_PAGE;
@@ -20,7 +20,7 @@ export function parsePage(raw: string | undefined): number {
 
 /**
  * The current address with its page and page size changed. Everything else —
- * the status tab, the type filter, the rows already ticked — stays.
+ * a status tab, a filter, the rows already ticked — stays.
  */
 export function listHref(
   search: string,
@@ -36,4 +36,28 @@ export function listHref(
   else params.delete("page");
   const query = params.toString();
   return query ? `?${query}` : "?";
+}
+
+/** The database returns at most this many rows per request (PostgREST). */
+const FETCH_CHUNK = 1000;
+
+/** One page of a list, or every row in as many requests as that takes. */
+export async function fetchListPage<Row>(
+  { per, page }: { per: PageSize; page: number },
+  read: (range: {
+    limit: number;
+    offset: number;
+  }) => Promise<{ rows: Row[]; total: number }>,
+): Promise<{ rows: Row[]; total: number }> {
+  if (per !== ALL_PER_PAGE) {
+    return read({ limit: per, offset: (page - 1) * per });
+  }
+  const rows: Row[] = [];
+  for (;;) {
+    const next = await read({ limit: FETCH_CHUNK, offset: rows.length });
+    rows.push(...next.rows);
+    if (next.rows.length === 0 || rows.length >= next.total) {
+      return { rows, total: next.total };
+    }
+  }
 }

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus, ExternalLink, Trash2 } from "lucide-react";
 import { CmsShell } from "@/components/brand/cms-shell";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,14 @@ import {
   type ArticleListRow,
 } from "@/lib/queries/articles";
 import { currentStaffRow } from "@/lib/queries/staff";
+import { AdminListPagination } from "../_list/pagination";
+import {
+  ALL_PER_PAGE,
+  fetchListPage,
+  listHref,
+  parsePage,
+  parsePageSize,
+} from "../_list/page-size";
 import { BlogRowActions } from "./_row-actions";
 
 export const dynamic = "force-dynamic";
@@ -64,15 +73,31 @@ type PageProps = {
 
 export default async function AdminBlogPage({ searchParams }: PageProps) {
   const sp = await searchParams;
-  const view = (Array.isArray(sp.view) ? sp.view[0] : sp.view) ?? "";
-  const trashed = view === "trash";
+  const param = (key: string) => {
+    const value = sp[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const trashed = param("view") === "trash";
+  const per = parsePageSize(param("per"));
+  const page = per === ALL_PER_PAGE ? 1 : parsePage(param("page"));
+  // Each tab starts at its first page and keeps the chosen page size.
+  const articlesHref = `/admin/blog${listHref("", { per })}`;
+  const trashHref = `/admin/blog${listHref("view=trash", { per })}`;
 
   const [{ rows, total }, trash, staff] = await Promise.all([
-    listAllArticlesForAdmin({ limit: 100, trashed }),
+    fetchListPage({ per, page }, (range) =>
+      listAllArticlesForAdmin({ ...range, trashed }),
+    ),
     listAllArticlesForAdmin({ limit: 1, trashed: true }),
     currentStaffRow(),
   ]);
   const canDestroy = staff?.role === "admin";
+
+  // A page past the end (its last article was just trashed, say) has nothing
+  // to show and no total to page back with.
+  if (page > 1 && rows.length === 0) {
+    redirect(trashed ? trashHref : articlesHref);
+  }
 
   return (
     <CmsShell
@@ -96,7 +121,7 @@ export default async function AdminBlogPage({ searchParams }: PageProps) {
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-md border border-bz-border bg-bz-bg p-0.5">
             <Link
-              href="/admin/blog"
+              href={articlesHref}
               aria-current={trashed ? undefined : "page"}
               className={cn(
                 "inline-flex items-center gap-1.5 h-7 px-2.5 rounded text-[12px] transition-colors",
@@ -108,7 +133,7 @@ export default async function AdminBlogPage({ searchParams }: PageProps) {
               Articles
             </Link>
             <Link
-              href="/admin/blog?view=trash"
+              href={trashHref}
               aria-current={trashed ? "page" : undefined}
               className={cn(
                 "inline-flex items-center gap-1.5 h-7 px-2.5 rounded text-[12px] transition-colors",
@@ -134,6 +159,13 @@ export default async function AdminBlogPage({ searchParams }: PageProps) {
             {trashed ? " in trash" : ""}
           </div>
         </div>
+
+        <AdminListPagination
+          page={page}
+          total={total}
+          pageSize={per}
+          label="Articles pages, above the table"
+        />
 
         <div className="bg-bz-surface border border-bz-border rounded-lg overflow-x-auto">
           <Table>
@@ -222,6 +254,13 @@ export default async function AdminBlogPage({ searchParams }: PageProps) {
             </TableBody>
           </Table>
         </div>
+
+        <AdminListPagination
+          page={page}
+          total={total}
+          pageSize={per}
+          label="Articles pages, below the table"
+        />
       </div>
     </CmsShell>
   );

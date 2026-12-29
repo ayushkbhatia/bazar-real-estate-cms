@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Page numbers and "listings per page" under and over the admin properties
- * table. Client-side so its links carry the ticked rows, which the table
+ * Page numbers and "per page" under and over an admin list (properties, blog).
+ * Client-side so its links carry the ticked rows, which the properties table
  * writes to the address bar without a server render.
  */
 
@@ -16,13 +16,13 @@ import {
   listHref,
   parsePageSize,
   type PageSize,
-} from "./_page-size";
+} from "./page-size";
 
 const BOX =
   "inline-flex items-center justify-center h-8 min-w-8 px-2 rounded text-[12px]";
 const IDLE = `${BOX} border border-bz-border bg-bz-bg text-bz-ink-2 hover:border-bz-border-strong`;
 
-export function AdminPropertiesPagination({
+export function AdminListPagination({
   page,
   total,
   pageSize,

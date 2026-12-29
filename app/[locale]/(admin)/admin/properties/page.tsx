@@ -13,14 +13,14 @@ import { BulkToolbar } from "./_toolbar";
 import { StatusTabs } from "./_status-tabs";
 import { PropertyTypeFilter } from "./_filter-dropdowns";
 import { propertyTypeLabel } from "./_type-label";
-import { AdminPropertiesPagination } from "./_pagination";
+import { AdminListPagination } from "../_list/pagination";
 import {
   ALL_PER_PAGE,
+  fetchListPage,
   listHref,
   parsePage,
   parsePageSize,
-  type PageSize,
-} from "./_page-size";
+} from "../_list/page-size";
 import { redirect } from "next/navigation";
 import { PROPERTY_TYPES } from "@/lib/schemas/property";
 import type { Database } from "@/db/types";
@@ -64,12 +64,13 @@ export default async function AdminPropertiesPage({
   const page = per === ALL_PER_PAGE ? 1 : parsePage(params.page);
 
   const [{ rows, total }, agents, counts] = await Promise.all([
-    listPage({
-      per,
-      page,
-      status: status === "all" ? undefined : status,
-      type,
-    }),
+    fetchListPage({ per, page }, (range) =>
+      listAllPropertiesForAdmin({
+        ...range,
+        status: status === "all" ? undefined : status,
+        type,
+      }),
+    ),
     listActiveAgents(),
     countAdminPropertiesByStatus({ type }),
   ]);
@@ -138,7 +139,7 @@ export default async function AdminPropertiesPage({
           </div>
         </div>
 
-        <AdminPropertiesPagination
+        <AdminListPagination
           page={page}
           total={total}
           pageSize={per}
@@ -147,7 +148,7 @@ export default async function AdminPropertiesPage({
 
         <PropertiesTable rows={rows} />
 
-        <AdminPropertiesPagination
+        <AdminListPagination
           page={page}
           total={total}
           pageSize={per}
@@ -156,38 +157,4 @@ export default async function AdminPropertiesPage({
       </div>
     </CmsShell>
   );
-}
-
-/** The database returns at most this many rows per request (PostgREST). */
-const FETCH_CHUNK = 1000;
-
-/** One page of the grid, or every row in as many requests as that takes. */
-async function listPage(opts: {
-  per: PageSize;
-  page: number;
-  status?: Status;
-  type?: PropertyType;
-}): ReturnType<typeof listAllPropertiesForAdmin> {
-  const { per, page, status, type } = opts;
-  if (per !== ALL_PER_PAGE) {
-    return listAllPropertiesForAdmin({
-      limit: per,
-      offset: (page - 1) * per,
-      status,
-      type,
-    });
-  }
-  const rows: Awaited<ReturnType<typeof listAllPropertiesForAdmin>>["rows"] = [];
-  for (;;) {
-    const next = await listAllPropertiesForAdmin({
-      limit: FETCH_CHUNK,
-      offset: rows.length,
-      status,
-      type,
-    });
-    rows.push(...next.rows);
-    if (next.rows.length === 0 || rows.length >= next.total) {
-      return { rows, total: next.total };
-    }
-  }
 }
