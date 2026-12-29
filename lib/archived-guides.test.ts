@@ -1,12 +1,16 @@
 /**
  * @vitest-environment node
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
 import sitemap from "@/app/sitemap";
 import { GET as llms } from "@/app/llms.txt/route";
 import { ARCHIVED_GUIDES, isArchivedGuidePath } from "./archived-guides";
 import { LISTED_PAGE_FAQS } from "./master-pages/page-faqs";
+
+// The fixed routes are what is under test, so never read the database: CI has
+// real credentials set.
+vi.mock("@/lib/env", () => ({ isSupabaseConfigured: false, env: {} }));
 
 const slugs = Object.keys(ARCHIVED_GUIDES);
 
